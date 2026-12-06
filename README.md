@@ -25,7 +25,7 @@ Not implemented yet:
 
 ## Requirements
 
-- Node.js 20.19+ or 22.12+
+- Node.js 22 or newer
 - npm
 - VS Code
 - Chromium browser
@@ -37,7 +37,7 @@ npm install
 npm run dev
 ```
 
-WXT prints the development output location. Load the unpacked extension in your browser's extensions page with Developer mode enabled.
+WXT will prepare the project and start its development workflow. Load the generated unpacked extension in your browser's extensions page with Developer mode enabled.
 
 Production build:
 
