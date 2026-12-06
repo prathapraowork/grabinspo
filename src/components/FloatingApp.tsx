@@ -34,7 +34,7 @@ export function FloatingApp() {
     </header>
     <section className="card">
       <label>CURRENT TAB</label><h1>{title}</h1>
-      <p>{videos.length ? `${videos.length} video element(s) found · ${videos[0].videoWidth || '—'} × ${videos[0].videoHeight || '—'}` : 'Open a video page, then click GrabInspo again.'}</p>
+      <p>{videos.length ? `${videos.length} video element(s) found · ${videos[0]?.videoWidth || '—'} × ${videos[0]?.videoHeight || '—'}` : 'Open a video page, then click GrabInspo again.'}</p>
     </section>
     <section className="preview"><div className="play">▶</div><b>Preview will appear here</b><small>Live video connection is the next milestone</small></section>
     <section className="card">
