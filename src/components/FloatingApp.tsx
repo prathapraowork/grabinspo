@@ -72,8 +72,8 @@ export function FloatingApp() {
       if (!result.ok) setError(result.error ?? 'Player action failed.');
       else {
         setVideo(result.video ?? video);
-        setCaptureStart(result.captureStart ?? captureStart);
-        setCaptureEnd(result.captureEnd ?? captureEnd);
+        setCaptureStart(result.captureStart !== undefined ? result.captureStart : captureStart);
+        setCaptureEnd(result.captureEnd !== undefined ? result.captureEnd : captureEnd);
         setError('');
       }
     } catch {

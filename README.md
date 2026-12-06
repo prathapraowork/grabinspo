@@ -4,22 +4,21 @@ A local-first Chromium desktop extension for capturing video references.
 
 **V1 browser targets:** Chrome, Brave, Edge, Opera and Vivaldi on macOS and Windows. Arc is a temporary compatibility target. Chromium-based does not guarantee identical API behavior, so each browser needs testing.
 
-## Current scaffold
+## Current foundation
 
-Included:
 - WXT + React + TypeScript + Tailwind CSS v4
 - Manifest V3 baseline
-- Separate floating extension window
-- `activeTab`-based inspection after the user clicks the extension
-- Basic standard HTML video detection
-- Zustand state store
-- Architecture and V1 roadmap
+- Draggable in-page overlay (not a separate desktop window)
+- Active-tab HTML video detection
+- Basic play/pause, +/-5 second seeking and start/end markers
+- Distinct Simple and Full modes
+- GitHub Actions build and TypeScript checks
 
-Not implemented yet:
-- Frame-accurate seeking and capture
-- Site-specific player adapters
-- GIF/video encoding
-- Region cropping
+Still to build:
+- Frame-accurate stepping
+- Still-frame and GIF capture
+- Selected-region cropping
+- Video export and source-quality inspection
 - Figma clipboard workflow
 - History persistence and full settings
 
@@ -37,7 +36,15 @@ npm install
 npm run dev
 ```
 
-WXT will prepare the project and start its development workflow. Load the generated unpacked extension in your browser's extensions page with Developer mode enabled.
+WXT builds the unpacked development extension under `.output/chrome-mv3-dev`.
+
+1. Open `brave://extensions` or `chrome://extensions`.
+2. Enable Developer mode.
+3. Load unpacked and select `.output/chrome-mv3-dev`.
+4. Open a video page and click the GrabInspo toolbar icon.
+5. The panel should appear over the webpage. Drag it by the header; use the minus button to collapse it.
+
+After pulling changes, reload the extension on the browser's extensions page. Keep the WXT terminal process running during local development.
 
 Production build:
 
@@ -45,27 +52,10 @@ Production build:
 npm run build:chrome
 ```
 
-Build output is under `.output/`. Do not commit `.output/` or `node_modules/`.
+## Permissions and privacy
 
-## Permissions
+The extension uses user-invoked `activeTab` access rather than permanent access to every website. Clicking GrabInspo grants temporary access to inspect and control standard HTML video elements in that tab.
 
-The scaffold uses `activeTab` rather than permanent access to every website. The user invokes GrabInspo on a page, and the extension inspects it with temporary access. Always-on detection may require broader host permissions and a separate consent decision.
+Video controls may not work on every custom player or protected stream. This foundation does not bypass site restrictions. Still/GIF capture and Figma export are not implemented yet.
 
-## Project map
-
-```text
-entrypoints/
-  background.ts
-  floating/
-src/
-  components/
-  stores/
-  styles.css
-docs/
-  ARCHITECTURE.md
-  V1-ROADMAP.md
-```
-
-## Development rule
-
-Build and verify one capability at a time. A platform is not supported just because its title or thumbnail is visible. Detection, playback control, frame capture, export quality and failure behavior must each be tested separately.
+No backend, accounts or cloud media storage are included in V1.

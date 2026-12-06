@@ -3,25 +3,27 @@
 ## Milestone 0 — Foundation
 - [x] WXT + React + TypeScript scaffold
 - [x] Manifest V3 baseline
-- [x] Floating window entrypoint
 - [x] Active-tab HTML video probe
-- [ ] Verify first local build in Chrome
-- [ ] Verify in Brave, Edge, Opera and Vivaldi
+- [x] Draggable in-page overlay foundation
+- [x] Simple / Full UI separation
+- [ ] Verify overlay in Brave and Chrome, including drag/resize/minimize
+- [ ] Verify in Edge, Opera and Vivaldi
 
 ## Milestone 1 — Video connection
+- [x] Basic standard HTML video detection
+- [x] Play/pause and +/-5 second seeking
+- [x] Set/reset capture start and end markers
 - [ ] Reliable active-tab detection and multiple-video selection
-- [ ] Page title, URL, poster and metadata
-- [ ] Play/pause and seeking
 - [ ] Platform adapter interface
+- [ ] Test custom video players across target websites
 
 ## Milestone 2 — Frame capture
-- [ ] Still capture and frame stepping
+- [ ] Still-frame capture and frame-accurate stepping
 - [ ] Crop region UI
 - [ ] Resolution and frame-rate reporting
 
 ## Milestone 3 — GIF/video
-- [ ] Start/end markers and editable timecodes
-- [ ] Duration presets and validation
+- [ ] Editable timecodes and duration presets
 - [ ] GIF preview, progress, cancel and retry
 - [ ] Supported video download paths
 - [ ] Actual output quality reporting
@@ -35,7 +37,6 @@
 ## Milestone 5 — History/settings
 - [ ] Temporary local history and retention
 - [ ] Theme, capture preferences and shortcuts
-- [ ] Simple / Full mode polish
 
 ## Milestone 6 — Release
 - [ ] Cross-browser test matrix
