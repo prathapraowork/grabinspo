@@ -1,0 +1,21 @@
+@import "tailwindcss";
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;color:#eaf2ff;background:#071a33;font-synthesis:none;text-rendering:optimizeLegibility}
+*{box-sizing:border-box}body{margin:0;min-width:340px}button{font:inherit}
+.shell{min-height:100vh;padding:18px;background:radial-gradient(ellipse at 80% 0%,#3985f52e,transparent 42%),#071a33}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:10px}.mark{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,#3985f5,#1552a0)}
+.brand b{display:block;font-size:15px}.brand small{display:block;margin-top:2px;color:#91a8c8;font-size:10px}
+.switch{display:flex;padding:3px;border:1px solid #29486e;border-radius:9px;background:#0b2545}
+.switch button{border:0;border-radius:6px;padding:6px 9px;color:#9db3d1;background:transparent;font-size:11px}.switch .selected{color:white;background:#1552a0}
+.card{margin-bottom:12px;padding:14px;border:1px solid #244365;border-radius:14px;background:#0d2a4bd9}
+label{color:#78a9ef;font-size:9px;font-weight:800;letter-spacing:1.2px}h1{margin:8px 0 4px;font-size:15px}
+p{color:#91a8c8;font-size:11px;line-height:1.5}.preview{height:150px;margin-bottom:12px;border:1px solid #244365;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(145deg,#102e52,#091c35)}
+.play{width:38px;height:38px;display:grid;place-items:center;border:1px solid #3c73b7;border-radius:50%;color:#8dbbff}
+.preview b{margin-top:10px;font-size:12px}.preview small{margin-top:4px;color:#8199b9;font-size:10px}
+.controls{display:flex;gap:7px;margin:12px 0}.controls button{flex:1;border:1px solid #315477;border-radius:8px;padding:9px 5px;color:#c4d7f1;background:#102f53;font-size:11px}
+.controls button:disabled,.primary:disabled{opacity:.45;cursor:not-allowed}
+.time{display:flex;justify-content:space-between;color:#b8cce7;font:11px ui-monospace,monospace}
+.timeline{height:5px;margin:10px 0 12px;border-radius:9px;background:#25496f}
+.primary{width:100%;border:0;border-radius:9px;padding:11px;color:white;background:linear-gradient(100deg,#3985f5,#1552a0);font-weight:700;font-size:12px}
+.detail{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #244365;color:#a9bfdd;font-size:10px}
+footer{padding:6px 0 2px;text-align:center;color:#617d9f;font-size:8px;letter-spacing:1.2px}
