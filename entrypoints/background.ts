@@ -320,6 +320,27 @@ async function captureGifFrames(tabId: number, selected: DetectedVideo, start: n
           await seek(Math.min(rangeEnd - 0.02, rangeStart + i / sampleRate));
           if (document.documentElement.getAttribute(cancelKey) === 'true') throw new Error('GIF capture cancelled by user.');
           if (video.readyState < 2) throw new Error('A video frame was not ready. Try again after playback has loaded.');
+
+          // A seeked event updates currentTime before every browser has painted the new decoded frame.
+          // Wait for a compositor frame callback so we don't accidentally duplicate the previous frame.
+          if (typeof video.requestVideoFrameCallback === 'function') {
+            await new Promise<void>((resolve) => {
+              let settled = false;
+              let callbackId = 0;
+              const finish = () => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                if (callbackId && typeof video.cancelVideoFrameCallback === 'function') video.cancelVideoFrameCallback(callbackId);
+                resolve();
+              };
+              const timer = window.setTimeout(finish, 180);
+              callbackId = video.requestVideoFrameCallback(() => finish());
+            });
+          } else {
+            await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+          }
+
           try { context.drawImage(video, 0, 0, width, height); }
           catch (error) {
             if (error instanceof DOMException && error.name === 'SecurityError') throw new Error('This site blocks reading video pixels. Still-frame screen capture may work, but animated GIF export requires accessible frames.');
@@ -335,7 +356,9 @@ async function captureGifFrames(tabId: number, selected: DetectedVideo, start: n
         } catch { /* Preserve the capture result if the player blocks restore. */ }
         document.documentElement.removeAttribute(cancelKey);
       }
-      return { frames, width, height, fps: sampleRate, start: rangeStart, end: rangeEnd };
+      const distinctFrames = new Set(frames).size;
+      if (distinctFrames < 2) throw new Error('The player returned the same visible frame for the entire selected range. Try playing the video briefly, then select a new range. This player may not support frame-by-frame seeking.');
+      return { frames, width, height, fps: sampleRate, start: rangeStart, end: rangeEnd, distinctFrames };
     },
     args: [selected.elementId, start, end, fps, maxWidth],
   });

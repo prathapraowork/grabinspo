@@ -71,6 +71,49 @@ const cropVisibleFrame=async(fallback:CaptureFallback)=>{
   }finally{bitmap.close();}
 };
 
+function countGifFrames(bytes:Uint8Array){
+  if(bytes.length<13||String.fromCharCode(...bytes.slice(0,6))!=='GIF89a'&&String.fromCharCode(...bytes.slice(0,6))!=='GIF87a')return 0;
+  let offset=13;
+  const packed=bytes[10];
+  if(packed&0x80)offset+=3*(1<<((packed&0x07)+1));
+  let frames=0;
+  const skipSubBlocks=()=>{
+    while(offset<bytes.length){
+      const size=bytes[offset++];
+      if(size===0)return;
+      offset+=size;
+    }
+  };
+  while(offset<bytes.length){
+    const marker=bytes[offset++];
+    if(marker===0x3b)break;
+    if(marker===0x21){
+      if(offset>=bytes.length)break;
+      const label=bytes[offset++];
+      if(label===0xf9){
+        const size=bytes[offset++]??0;
+        offset+=size;
+        if(bytes[offset]===0)offset++;
+      }else{
+        const size=bytes[offset++]??0;
+        offset+=size;
+        skipSubBlocks();
+      }
+    }else if(marker===0x2c){
+      if(offset+9>bytes.length)break;
+      offset+=8;
+      const imagePacked=bytes[offset++];
+      if(imagePacked&0x80)offset+=3*(1<<((imagePacked&0x07)+1));
+      offset++; // LZW minimum code size
+      skipSubBlocks();
+      frames++;
+    }else{
+      break;
+    }
+  }
+  return frames;
+}
+
 function HistoryPanel({refreshKey,onMessage}:{refreshKey:number;onMessage:(message:string,isError?:boolean)=>void}){
   const [items,setItems]=useState<CaptureRecord[]>([]);
   const [urls,setUrls]=useState<Record<string,string>>({});
@@ -244,9 +287,35 @@ export function FloatingApp(){
       const response=await perform('GRABINSPO_CAPTURE_GIF',{start,end:stop,fps:preferences.gifFps,maxWidth:preferences.gifWidth});
       if(cancelRef.current)throw new Error('GIF creation cancelled.');
       if(!response?.ok||!response.frames?.length)throw new Error(response?.error??'Could not capture GIF frames.');
-      const encoder=GIFEncoder();
       const fps=response.fps??preferences.gifFps;
       const frameDelay=Math.max(20,Math.round(1000/fps));
+
+      // Build one representative palette from small samples across all frames.
+      // This follows gifenc's global-palette animation path and avoids a new
+      // colour table/loop extension being written on every frame.
+      const paletteSamples:Uint8Array[]=[];
+      for(let index=0;index<response.frames.length;index++){
+        if(cancelRef.current)throw new Error('GIF creation cancelled.');
+        const frameData=response.frames[index];
+        if(!frameData)throw new Error('A captured GIF frame was missing.');
+        const bitmap=await createImageBitmap(await toBlob(frameData));
+        try{
+          const sampleCanvas=document.createElement('canvas');
+          const sampleScale=Math.min(1,96/bitmap.width,96/bitmap.height);
+          sampleCanvas.width=Math.max(1,Math.round(bitmap.width*sampleScale));
+          sampleCanvas.height=Math.max(1,Math.round(bitmap.height*sampleScale));
+          const sampleContext=sampleCanvas.getContext('2d',{willReadFrequently:true});
+          if(!sampleContext)throw new Error('Could not prepare the GIF colour sample.');
+          sampleContext.drawImage(bitmap,0,0,sampleCanvas.width,sampleCanvas.height);
+          paletteSamples.push(new Uint8Array(sampleContext.getImageData(0,0,sampleCanvas.width,sampleCanvas.height).data));
+        }finally{bitmap.close();}
+      }
+      const sampleBytes=paletteSamples.reduce((sum,item)=>sum+item.length,0);
+      const allSamples=new Uint8Array(sampleBytes);
+      let sampleOffset=0;
+      for(const sample of paletteSamples){allSamples.set(sample,sampleOffset);sampleOffset+=sample.length;}
+      const globalPalette=quantize(allSamples,256);
+      const encoder=GIFEncoder();
       for(let index=0;index<response.frames.length;index++){
         if(cancelRef.current)throw new Error('GIF creation cancelled.');
         setProgress(`Encoding frame ${index+1} of ${response.frames.length}…`);
@@ -259,18 +328,24 @@ export function FloatingApp(){
           if(!context)throw new Error('Could not prepare the GIF encoder canvas.');
           context.drawImage(bitmap,0,0,canvas.width,canvas.height);
           const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
-          const palette=quantize(pixels,256);
-          encoder.writeFrame(applyPalette(pixels,palette),canvas.width,canvas.height,{palette,delay:frameDelay,repeat:0});
+          const indexed=applyPalette(pixels,globalPalette);
+          if(index===0){
+            encoder.writeFrame(indexed,canvas.width,canvas.height,{palette:globalPalette,delay:frameDelay,repeat:0});
+          }else{
+            encoder.writeFrame(indexed,canvas.width,canvas.height,{delay:frameDelay});
+          }
         }finally{bitmap.close();}
       }
       encoder.finish();
       const bytes=encoder.bytes();
       const blob=new Blob([new Uint8Array(bytes).buffer as ArrayBuffer],{type:'image/gif'});
+      const encodedFrameCount=countGifFrames(bytes);
+      if(encodedFrameCount!==response.frames.length)throw new Error(`GIF verification failed: sampled ${response.frames.length} frames, but the encoded file contains ${encodedFrameCount}.`);
       const url=blobUrl(blob);
       setPreviewUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return url;});
       setGifBlob(blob);
       await recordHistory('gif',blob,start,stop);
-      message(`GIF ready · ${response.frames.length} frames · ${fps.toFixed(1)} FPS · ${Math.round(blob.size/1024)} KB`);
+      message(`Animated GIF verified · ${encodedFrameCount} frames · ${fps.toFixed(1)} FPS · ${Math.round(blob.size/1024)} KB`);
       return blob;
     }finally{setGifBusy(false);setProgress('');}
   };
