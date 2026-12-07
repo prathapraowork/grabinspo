@@ -1,7 +1,8 @@
 # Architecture
 
 - **In-page UI:** React app inside an extension iframe attached to a shadow-DOM host. The user can drag by the top bar, resize from the lower-right handle, minimize, close and reopen from the toolbar. The drag uses stable screen coordinates to avoid movement feedback. Panel geometry is stored locally.
-- **Background service worker:** opens the panel, coordinates active-tab access, reads video state and handles player commands, still capture and downloads.
+- **Background service worker:** opens the panel, scans all accessible frames with a top-frame fallback, prefers visible/ready video elements, coordinates active-tab access, reads video state and handles player commands, still capture and downloads.
+- **Still-frame fallback:** when direct canvas read is blocked by CORS, a top-level video can be captured from the visible tab and cropped to its rendered video rectangle. This is screen-resolution capture, not original-source extraction. Protected media is rejected before this fallback.
 - **Page bridge:** runs operations against accessible HTML video elements. It can sample decoded frames for GIFs and use MediaRecorder/captureStream for a selected segment where supported.
 - **GIF encoder:** `gifenc` runs in the extension UI context. Frame pixels are quantized and encoded locally in the browser.
 - **Storage:** IndexedDB stores temporary still/GIF capture blobs; `chrome.storage.local` stores preferences and panel layout; session storage stores the active tab/video selection and capture points.
@@ -19,6 +20,7 @@
 - Do not bypass DRM or protected-stream restrictions.
 - Keep GIF duration and frame counts bounded to control memory.
 - Test Chrome, Brave, Edge, Opera and Vivaldi. Arc is a temporary compatibility target.
+- A generic HTML video adapter is a starting point, not a guarantee for all websites. Custom controls, cross-origin frames, closed shadow roots and DRM require separate work.
 - Start with user-invoked activeTab access rather than permanent access to every site.
 
 ## Reference review: ISOM Framerate Tool 1.5.0

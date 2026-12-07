@@ -11,9 +11,13 @@
 
 ## Video connection
 - [x] Standard HTML video detection and multiple-player selection
+- [x] Stable element/frame targeting and visible-player priority
+- [x] All-accessible-frame scan with top-frame fallback
+- [x] Still capture via visible-tab crop when direct canvas read is blocked (top frame only)
 - [x] Play/pause, seek, playback speed and capture markers
 - [x] Still-frame copy where canvas access is allowed
 - [ ] Site-specific adapters and platform deep-link verification
+- [ ] Verify Instagram, YouTube, X, Vimeo and Telegram controls in live browsers
 - [ ] Measured source FPS and truly frame-accurate stepping
 
 ## Capture and export

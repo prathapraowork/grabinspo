@@ -8,7 +8,7 @@ A local-first Chromium desktop extension for capturing video references.
 - Manifest V3 with a draggable, resizable in-page panel
 - Panel position and size persisted between opens
 - Standard HTML video detection, playback, seek, speed and capture markers
-- Still-frame clipboard capture where the page permits canvas access
+- Still-frame clipboard capture, with visible-tab crop fallback when video pixels are cross-origin blocked
 - Browser-based GIF sampling and encoding with preview, copy and download
 - Direct-source video downloads and selected-segment recording where the player exposes a recordable stream
 - Grab, History and Settings tabs
@@ -16,8 +16,10 @@ A local-first Chromium desktop extension for capturing video references.
 - Original GrabInspo brand SVGs and toolbar icon
 
 Known limitations:
+- Generic HTML video detection is best-effort across accessible frames; arbitrary websites cannot be guaranteed. Some players inside restricted cross-origin frames or closed shadow roots need a site adapter.
+- The visible-tab still fallback captures the pixels currently on screen, so its resolution is limited by the browser's rendered tab image. It is not original-source extraction.
 - Player-specific adapters are still needed for robust YouTube, Instagram, X, Vimeo and Telegram support
-- Frame stepping uses an FPS estimate unless the source rate is available
+- Frame stepping uses an FPS estimate unless the source rate is available. Browser seek behavior is not guaranteed to land on every encoded frame.
 - GIF and segment recording depend on access to decoded video frames and may be blocked by some players
 - Direct video downloads only work when the player exposes a single downloadable MP4/WebM/MOV-style file
 - The Figma clipboard format needs a real paste test in Figma before it can be considered verified
