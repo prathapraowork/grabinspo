@@ -283,7 +283,7 @@ async function captureGifFrames(tabId: number, selected: DetectedVideo, start: n
       const wasPaused = video.paused;
       const originalTime = video.currentTime;
       const originalRate = video.playbackRate;
-      const scale = Math.min(1, widthLimit / video.videoWidth);
+      const scale = widthLimit > 0 ? Math.min(1, widthLimit / video.videoWidth) : 1;
       const width = Math.max(1, Math.round(video.videoWidth * scale));
       const height = Math.max(1, Math.round(video.videoHeight * scale));
       const canvas = document.createElement('canvas');
@@ -346,7 +346,7 @@ async function captureGifFrames(tabId: number, selected: DetectedVideo, start: n
             if (error instanceof DOMException && error.name === 'SecurityError') throw new Error('This site blocks reading video pixels. Still-frame screen capture may work, but animated GIF export requires accessible frames.');
             throw error;
           }
-          frames.push(canvas.toDataURL('image/jpeg', 0.84));
+          frames.push(canvas.toDataURL('image/jpeg', 0.96));
         }
       } finally {
         try {

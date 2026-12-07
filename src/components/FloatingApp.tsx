@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GIFEncoder, applyPalette, quantize } from 'gifenc';
+import GIF from 'gif.js';
 import { addCapture, clearCaptures, listCaptures, pruneCaptures, removeCapture, type CaptureRecord } from '../services/history';
 import { useGrabStore } from '../stores/grabStore';
 
@@ -18,9 +18,9 @@ type PlayerResponse = {
 type MainTab = 'grab'|'history'|'settings';
 type Preferences = {
   theme:'dark'|'light'|'system'; duration:10|30|'custom'; customDuration:number;
-  gifFps:number; gifWidth:number; stepFps:number; retention:7|30|'forever';
+  gifFps:number; gifWidth:number; gifQuality:number; stepFps:number; retention:7|30|'forever';
 };
-const DEFAULTS:Preferences={theme:'dark',duration:10,customDuration:10,gifFps:12,gifWidth:640,stepFps:30,retention:30};
+const DEFAULTS:Preferences={theme:'dark',duration:10,customDuration:10,gifFps:15,gifWidth:1280,gifQuality:1,stepFps:30,retention:30};
 const send=(type:string,data:Record<string,unknown>={})=>chrome.runtime.sendMessage({type,...data}) as Promise<PlayerResponse>;
 const timeLabel=(value:number|null|undefined)=>{
   if(value==null||!Number.isFinite(value))return '--:--';
@@ -164,8 +164,9 @@ function SettingsPanel({preferences,setPreferences,onMessage}:{preferences:Prefe
     <section className="settings-group"><h3>GIF defaults</h3>
       <label className="setting-row"><span><b>Default duration</b><small>Used when you set Start without End.</small></span><select value={preferences.duration} onChange={e=>update('duration',e.target.value==='custom'?'custom':Number(e.target.value) as 10|30)}><option value={10}>10 seconds</option><option value={30}>30 seconds</option><option value="custom">Custom</option></select></label>
       {preferences.duration==='custom'&&<label className="setting-row"><span><b>Custom duration</b><small>Between 1 and 30 seconds.</small></span><input className="number-setting" type="number" min={1} max={30} value={preferences.customDuration} onChange={e=>update('customDuration',Math.max(1,Math.min(30,Number(e.target.value)||1)))}/></label>}
-      <label className="setting-row"><span><b>Frame rate</b><small>Frames sampled per second.</small></span><select value={preferences.gifFps} onChange={e=>update('gifFps',Number(e.target.value))}>{[8,10,12,15,20].map(value=><option key={value} value={value}>{value} FPS</option>)}</select></label>
-      <label className="setting-row"><span><b>Output width</b><small>Maximum width. Aspect ratio is preserved.</small></span><select value={preferences.gifWidth} onChange={e=>update('gifWidth',Number(e.target.value))}>{[480,640,720].map(value=><option key={value} value={value}>{value}px</option>)}</select></label>
+      <label className="setting-row"><span><b>Frame rate</b><small>Higher FPS gives smoother motion and larger files.</small></span><select value={preferences.gifFps} onChange={e=>update('gifFps',Number(e.target.value))}>{[8,10,12,15,20].map(value=><option key={value} value={value}>{value} FPS</option>)}</select></label>
+      <label className="setting-row"><span><b>Output width</b><small>Original keeps the video's full pixel width.</small></span><select value={preferences.gifWidth} onChange={e=>update('gifWidth',Number(e.target.value))}><option value={640}>640px</option><option value={960}>960px</option><option value={1280}>1280px</option><option value={0}>Original resolution</option></select></label>
+      <label className="setting-row"><span><b>GIF quality</b><small>High uses finer colour sampling and dithering.</small></span><select value={preferences.gifQuality} onChange={e=>update('gifQuality',Number(e.target.value))}><option value={1}>High</option><option value={5}>Balanced</option><option value={10}>Smaller file</option></select></label>
     </section>
     <section className="settings-group"><h3>Playback</h3><label className="setting-row"><span><b>Frame-step rate</b><small>Used when the source FPS is unknown.</small></span><select value={preferences.stepFps} onChange={e=>update('stepFps',Number(e.target.value))}>{[24,25,30,50,60].map(value=><option key={value} value={value}>{value} FPS</option>)}</select></label></section>
     <section className="settings-group"><h3>History</h3><label className="setting-row"><span><b>Keep captures for</b><small>Older captures are removed when History opens.</small></span><select value={preferences.retention} onChange={e=>update('retention',e.target.value==='forever'?'forever':Number(e.target.value) as 7|30)}><option value={7}>7 days</option><option value={30}>30 days</option><option value="forever">Until I clear it</option></select></label><button className="danger-outline" onClick={async()=>{if(!window.confirm('Delete all local captures?'))return;try{await clearCaptures();onMessage('History cleared.');}catch(e){onMessage(e instanceof Error?e.message:'Could not clear History.',true);}}}>Clear History</button></section>
@@ -283,89 +284,59 @@ export function FloatingApp(){
     if(stop==null||stop<=start)throw new Error('There is no video time left after Start.');
     if(stop-start>30.05)throw new Error('GIF clips are limited to 30 seconds. Shorten the selected range.');
     setGifBusy(true);cancelRef.current=false;setProgress('Sampling video frames…');
+    let encoder:GIF|null=null;
     try{
       const response=await perform('GRABINSPO_CAPTURE_GIF',{start,end:stop,fps:preferences.gifFps,maxWidth:preferences.gifWidth});
       if(cancelRef.current)throw new Error('GIF creation cancelled.');
       if(!response?.ok||!response.frames?.length)throw new Error(response?.error??'Could not capture GIF frames.');
       const fps=response.fps??preferences.gifFps;
       const frameDelay=Math.max(20,Math.round(1000/fps));
-
-      // Build one representative palette from small samples across all frames.
-      // This follows gifenc's global-palette animation path and avoids a new
-      // colour table/loop extension being written on every frame.
-      const paletteSamples:Uint8Array[]=[];
+      const width=response.width??video.videoWidth;
+      const height=response.height??video.videoHeight;
+      encoder=new GIF({
+        workers:2,quality:preferences.gifQuality,width,height,repeat:0,
+        dither:'FloydSteinberg-serpentine',
+        workerScript:chrome.runtime.getURL('/vendor/gif.worker.js'),
+      });
+      encoder.on('progress',(value:number)=>setProgress(`Encoding GIF… ${Math.round(value*100)}%`));
+      const finished=new Promise<Blob>((resolve,reject)=>{
+        encoder!.on('finished',resolve);
+        encoder!.on('abort',()=>reject(new Error('GIF encoding was cancelled.')));
+      });
       for(let index=0;index<response.frames.length;index++){
         if(cancelRef.current)throw new Error('GIF creation cancelled.');
+        setProgress(`Preparing frame ${index+1} of ${response.frames.length}…`);
         const frameData=response.frames[index];
         if(!frameData)throw new Error('A captured GIF frame was missing.');
         const bitmap=await createImageBitmap(await toBlob(frameData));
         try{
-          const sampleCanvas=document.createElement('canvas');
-          const sampleScale=Math.min(1,96/bitmap.width,96/bitmap.height);
-          sampleCanvas.width=Math.max(1,Math.round(bitmap.width*sampleScale));
-          sampleCanvas.height=Math.max(1,Math.round(bitmap.height*sampleScale));
-          const sampleContext=sampleCanvas.getContext('2d',{willReadFrequently:true});
-          if(!sampleContext)throw new Error('Could not prepare the GIF colour sample.');
-          sampleContext.drawImage(bitmap,0,0,sampleCanvas.width,sampleCanvas.height);
-          paletteSamples.push(new Uint8Array(sampleContext.getImageData(0,0,sampleCanvas.width,sampleCanvas.height).data));
-        }finally{bitmap.close();}
-      }
-      const sampleBytes=paletteSamples.reduce((sum,item)=>sum+item.length,0);
-      const allSamples=new Uint8Array(sampleBytes);
-      let sampleOffset=0;
-      for(const sample of paletteSamples){allSamples.set(sample,sampleOffset);sampleOffset+=sample.length;}
-      const globalPalette=quantize(allSamples,256);
-      const encoder=GIFEncoder();
-      for(let index=0;index<response.frames.length;index++){
-        if(cancelRef.current)throw new Error('GIF creation cancelled.');
-        setProgress(`Encoding frame ${index+1} of ${response.frames.length}…`);
-        const frameData=response.frames[index];
-        if(!frameData)throw new Error('A captured GIF frame was missing.');
-        const bitmap=await createImageBitmap(await toBlob(frameData));
-        try{
-          const canvas=document.createElement('canvas');canvas.width=response.width??bitmap.width;canvas.height=response.height??bitmap.height;
-          const context=canvas.getContext('2d',{willReadFrequently:true});
+          const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+          const context=canvas.getContext('2d');
           if(!context)throw new Error('Could not prepare the GIF encoder canvas.');
-          context.drawImage(bitmap,0,0,canvas.width,canvas.height);
-          const pixels=context.getImageData(0,0,canvas.width,canvas.height).data;
-          const indexed=applyPalette(pixels,globalPalette);
-          if(index===0){
-            encoder.writeFrame(indexed,canvas.width,canvas.height,{palette:globalPalette,delay:frameDelay,repeat:0});
-          }else{
-            encoder.writeFrame(indexed,canvas.width,canvas.height,{delay:frameDelay});
-          }
+          context.drawImage(bitmap,0,0,width,height);
+          encoder.addFrame(context,{delay:frameDelay,copy:true});
         }finally{bitmap.close();}
       }
-      encoder.finish();
-      const bytes=encoder.bytes();
-      const blob=new Blob([new Uint8Array(bytes).buffer as ArrayBuffer],{type:'image/gif'});
+      if(cancelRef.current)throw new Error('GIF creation cancelled.');
+      setProgress('Encoding GIF with high-quality dithering…');
+      encoder.render();
+      const blob=await finished;
+      if(cancelRef.current)throw new Error('GIF creation cancelled.');
+      const bytes=new Uint8Array(await blob.arrayBuffer());
       const encodedFrameCount=countGifFrames(bytes);
       if(encodedFrameCount!==response.frames.length)throw new Error(`GIF verification failed: sampled ${response.frames.length} frames, but the encoded file contains ${encodedFrameCount}.`);
       const url=blobUrl(blob);
       setPreviewUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return url;});
       setGifBlob(blob);
       await recordHistory('gif',blob,start,stop);
-      message(`Animated GIF verified · ${encodedFrameCount} frames · ${fps.toFixed(1)} FPS · ${Math.round(blob.size/1024)} KB`);
+      message(`Animated GIF verified · ${encodedFrameCount} frames · ${fps.toFixed(1)} FPS · ${width}×${height} · ${Math.round(blob.size/1024)} KB`);
       return blob;
-    }finally{setGifBusy(false);setProgress('');}
-  };
-  const cancelGif=async()=>{cancelRef.current=true;setProgress('Cancelling…');try{await send('GRABINSPO_CANCEL_GIF');}catch{}};
-  const copyGif=async()=>{
-    try{
-      const blob=gifBlob??await makeGif();
-      const firstFrame=await blobToPng(blob);
-      const customGifType='web image/gif';
-      const canWriteCustomGif=typeof ClipboardItem.supports==='function'&&ClipboardItem.supports(customGifType);
-      const formats:Record<string,Blob>={'image/png':firstFrame};
-      if(canWriteCustomGif)formats[customGifType]=blob;
-      await navigator.clipboard.write([new ClipboardItem(formats)]);
-      message(canWriteCustomGif
-        ? 'GIF data copied with a PNG fallback. Figma may paste a still frame; use Download GIF to keep the animation.'
-        : 'Copied the first GIF frame as PNG. Download GIF to preserve the animation.');
-    }catch(error){
-      message(error instanceof Error?error.message:'Could not copy the GIF preview. Use Download GIF instead.',true);
+    }finally{
+      if(encoder&&cancelRef.current){try{encoder.abort();}catch{}}
+      setGifBusy(false);setProgress('');
     }
   };
+  const cancelGif=async()=>{cancelRef.current=true;setProgress('Cancelling…');try{await send('GRABINSPO_CANCEL_GIF');}catch{}};
   const downloadGif=async()=>{
     try{const blob=gifBlob??await makeGif();downloadBlob(blob,`${safeName(video?.pageTitle??'GrabInspo')}-${Math.floor(start??0)}s.gif`);message('GIF download started.');}
     catch(error){message(error instanceof Error?error.message:'GIF download failed.',true);}
@@ -471,7 +442,7 @@ export function FloatingApp(){
         <section className="card capture-card">
           <div className="section-head"><span className="eyebrow">CAPTURE</span>{previewUrl&&<button className="text-button" onClick={invalidateGif}>Clear preview</button>}</div>
           {previewUrl&&<div className="capture-preview"><img src={previewUrl} alt="Generated GIF preview"/><span>GIF preview</span></div>}
-          <div className="action-grid"><button className="action-button" disabled={!video||copying} onClick={()=>void copyStill()}>{copying?'Copying…':'Copy Still Frame'}</button><button className="action-button" disabled={!video||gifBusy} onClick={()=>void copyGif()}>{gifBusy?'Creating GIF…':'Copy GIF'}</button></div>
+          <div className="action-grid"><button className="action-button" disabled={!video||copying} onClick={()=>void copyStill()}>{copying?'Copying…':'Copy Still Frame'}</button><button className="action-button" disabled={!video||gifBusy} onClick={()=>void makeGif()}>{gifBusy?'Creating GIF…':'Generate GIF'}</button></div>
           <button className="primary-action" disabled={!video||copying||gifBusy||segmentBusy} onClick={()=>void copyToFigma()}>Copy to Figma</button>
           <div className="capture-divider"/>
           <div className="capture-download-heading">DOWNLOAD</div>
