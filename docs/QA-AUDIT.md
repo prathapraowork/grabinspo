@@ -41,3 +41,12 @@ These browser tests remain unverified by automation:
 GrabInspo can support normal HTML `video` elements on many sites through the generic player path. It cannot promise every website. Custom player APIs, videos inside inaccessible cross-origin frames, closed shadow DOM, live streams and protected/DRM playback can require site-specific adapters or may be unavailable.
 
 The visible-tab still fallback captures what the browser visibly renders. It does not extract the original media file or bypass restrictions. The selected-segment export records the accessible playback as WebM, not the original encoded source.
+
+
+## GIF quality changes
+
+The previous encoder used 640px maximum width, 12 FPS default, 84% JPEG intermediate frames and a non-dithered encoder. The new path uses `gif.js` with Floyd–Steinberg serpentine dithering, 1280px default width, 15 FPS default, 96% intermediate JPEG quality, and High/Balanced/Smaller file settings. Original source width is optional. GIF output remains constrained by indexed-colour limits.
+
+## Figma animation workflow
+
+The extension no longer claims that browser clipboard can paste an animated GIF. Download the GIF, copy its timestamped source URL with Copy to Figma, then run the GrabInspo Figma Importer and select the downloaded GIF. The plugin creates an animated GIF fill and a separate linked URL layer. Figma displays the still frame in the editor canvas and plays the animation in Presentation view. This workflow needs a manual Figma test on the user's account.

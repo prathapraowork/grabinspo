@@ -9,7 +9,7 @@ A local-first Chromium desktop extension for capturing video references.
 - Panel position and size persisted between opens
 - Standard HTML video detection, playback, seek, speed and capture markers
 - Still-frame clipboard capture, with visible-tab crop fallback when video pixels are cross-origin blocked
-- Browser-based GIF sampling and encoding with preview, copy and download
+- Browser-based GIF sampling and dithered encoding with preview and download
 - Direct-source video downloads and selected-segment recording where the player exposes a recordable stream
 - Grab, History and Settings tabs
 - Temporary local capture history in IndexedDB
@@ -22,7 +22,7 @@ Known limitations:
 - Frame stepping uses an FPS estimate unless the source rate is available. Browser seek behavior is not guaranteed to land on every encoded frame.
 - GIF and segment recording depend on access to decoded video frames and may be blocked by some players
 - Direct video downloads only work when the player exposes a single downloadable MP4/WebM/MOV-style file
-- The Figma clipboard format needs a real paste test in Figma before it can be considered verified
+- Animated GIFs are imported through the companion Figma Importer using the downloaded GIF file. Browser clipboard animation is not reliable.
 - Region capture/cropping and a native stream helper are not part of this current build
 
 ## Local development

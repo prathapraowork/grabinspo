@@ -21,12 +21,14 @@
 - [ ] Measured source FPS and truly frame-accurate stepping
 
 ## Capture and export
-- [x] Browser-side GIF frame sampling and GIF encoding
-- [x] GIF preview, clipboard attempt and download
+- [x] Browser-side GIF frame sampling and dithered GIF encoding
+- [x] Higher-quality GIF defaults and original-source width option
+- [x] GIF preview and download
+- [x] Animated GIF file import to Figma using the companion plugin
 - [x] Direct-source full video download when supported
 - [x] Selected-range recording where MediaRecorder captureStream is supported
 - [ ] Selected-region capture and crop applied to every output
-- [ ] Figma rich clipboard paste verified as separate image and clickable source URL
+- [x] Figma importer creates a GIF image fill and separate clickable source URL from the downloaded GIF file
 - [ ] Broader source quality inspection and stream-container support
 
 ## History and settings
