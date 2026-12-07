@@ -11,7 +11,7 @@
     "build:edge": "wxt build -b edge",
     "zip": "wxt zip",
     "typecheck": "tsc --noEmit",
-    "sync": "git pull --ff-only origin main && npm install && npm run build:dev"
+    "sync": "git pull --ff-only origin main && npm install"
   },
   "dependencies": {
     "react": "^19.0.0",

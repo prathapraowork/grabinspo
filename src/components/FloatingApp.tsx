@@ -78,7 +78,7 @@ export function FloatingApp() {
       setVideos(result.videos ?? []);
       setCaptureStart(result.captureStart ?? null);
       setCaptureEnd(result.captureEnd ?? null);
-      setError(result.video ? '' : 'No standard video element found in this tab.');
+      if (!result.video) setError((currentError) => currentError || 'No standard video element found in this tab.');
     } catch {
       setError('Click GrabInspo on the video tab to reconnect.');
     }
@@ -164,7 +164,11 @@ export function FloatingApp() {
       setError('Use MM:SS or MM:SS.cc for the timecode.');
       return;
     }
-    await perform('GRABINSPO_SET_RANGE_TIME', { endpoint, time });
+    const result = await perform('GRABINSPO_SET_RANGE_TIME', { endpoint, time });
+    if (!result?.ok) {
+      if (endpoint === 'start') setStartText(captureStart == null ? '' : timeLabel(captureStart));
+      else setEndText(captureEnd == null ? '' : timeLabel(captureEnd));
+    }
   };
 
   const current = seekDraft ?? video?.currentTime ?? 0;
@@ -204,8 +208,8 @@ export function FloatingApp() {
       <section className="controls-card">
         <div className="section-head"><div className="eyebrow">PLAYBACK</div><span className={`status ${video && !video.paused ? 'playing' : ''}`}>{video && !video.paused ? 'Playing' : 'Paused'}</span></div>
         {mode === 'full' && <div className="advanced-row">
-          <button disabled={!video} onClick={() => void perform('GRABINSPO_SEEK', { seconds: -1 / fps })}>−1f</button>
-          <button disabled={!video} onClick={() => void perform('GRABINSPO_SEEK', { seconds: 1 / fps })}>+1f</button>
+          <button disabled={!video} onClick={() => void perform('GRABINSPO_STEP_FRAME', { seconds: -1 / fps })}>−1f</button>
+          <button disabled={!video} onClick={() => void perform('GRABINSPO_STEP_FRAME', { seconds: 1 / fps })}>+1f</button>
           <label>Speed
             <select value={video?.playbackRate ?? 1} disabled={!video}
               onChange={(event) => void perform('GRABINSPO_SET_SPEED', { speed: Number(event.target.value) })}>

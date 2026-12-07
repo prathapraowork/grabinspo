@@ -7,24 +7,10 @@ export default defineConfig({
     name: 'GrabInspo',
     description: 'Capture video frames and motion references.',
     permissions: ['activeTab', 'scripting', 'storage', 'clipboardWrite'],
-    icons: {
-      16: 'icon-16.png',
-      32: 'icon-32.png',
-      48: 'icon-48.png',
-      128: 'icon-128.png',
-    },
-    action: {
-      default_title: 'Open GrabInspo',
-      default_icon: {
-        16: 'icon-16.png',
-        32: 'icon-32.png',
-      },
-    },
+    icons: { 16: 'icon-128.png', 32: 'icon-128.png', 48: 'icon-128.png', 128: 'icon-128.png' },
+    action: { default_title: 'Open GrabInspo', default_icon: 'icon-128.png' },
     web_accessible_resources: [
-      {
-        resources: ['floating.html', 'chunks/*', 'assets/*', 'branding/*'],
-        matches: ['<all_urls>'],
-      },
+      { resources: ['floating.html', 'chunks/*', 'assets/*', 'branding/*', 'icon-*.png'], matches: ['<all_urls>'] },
     ],
   },
   vite: () => ({ plugins: [tailwindcss()] }),

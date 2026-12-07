@@ -106,6 +106,10 @@ async function performPlayerAction(tabId: number, index: number, action: string,
         if (video.paused) await video.play();
         else video.pause();
       } else if (playerAction === 'seek' && typeof amount === 'number') {
+        const wasPlaying = !video.paused;
+        await waitForSeek(video.currentTime + amount);
+        if (wasPlaying) await video.play();
+      } else if (playerAction === 'step' && typeof amount === 'number') {
         await waitForSeek(video.currentTime + amount);
       } else if (playerAction === 'speed' && typeof amount === 'number') {
         if (!(amount >= 0.25 && amount <= 4)) throw new Error('Choose a playback speed between 0.25× and 4×.');
@@ -193,7 +197,7 @@ async function openPageOverlay(tabId: number) {
         maxWidth: 'calc(100vw - 16px)',
         maxHeight: 'calc(100vh - 16px)',
         zIndex: '2147483647',
-        resize: 'both',
+        resize: 'none',
         overflow: 'hidden',
         borderRadius: '13px',
         background: '#071a33',
@@ -215,10 +219,44 @@ async function openPageOverlay(tabId: number) {
       });
       shadow.appendChild(frame);
 
+      const resizeHandle = document.createElement('div');
+      Object.assign(resizeHandle.style, {
+        position: 'absolute', right: '1px', bottom: '1px',
+        width: '18px', height: '18px', zIndex: '10',
+        cursor: 'nwse-resize', touchAction: 'none',
+        background: 'linear-gradient(135deg, transparent 47%, rgba(120,169,239,.48) 48%, rgba(120,169,239,.48) 53%, transparent 54%)',
+      });
+      resizeHandle.setAttribute('aria-label', 'Resize GrabInspo panel');
+      shadow.appendChild(resizeHandle);
+
+      resizeHandle.addEventListener('pointerdown', (event) => {
+        event.preventDefault(); event.stopPropagation();
+        const rect = host.getBoundingClientRect();
+        resizeOrigin = { pointerId: event.pointerId, pointerX: event.clientX, pointerY: event.clientY, width: rect.width, height: rect.height };
+        resizeHandle.setPointerCapture(event.pointerId);
+      });
+      resizeHandle.addEventListener('pointermove', (event) => {
+        if (!resizeOrigin || resizeOrigin.pointerId !== event.pointerId) return;
+        const rect = host.getBoundingClientRect();
+        const maxWidth = Math.max(300, window.innerWidth - rect.left - 8);
+        const maxHeight = Math.max(300, window.innerHeight - rect.top - 8);
+        const width = Math.max(300, Math.min(maxWidth, resizeOrigin.width + event.clientX - resizeOrigin.pointerX));
+        const height = Math.max(300, Math.min(maxHeight, resizeOrigin.height + event.clientY - resizeOrigin.pointerY));
+        host.style.width = width + 'px'; host.style.height = height + 'px';
+        userResized = true; savedHeight = height;
+      });
+      const finishResize = (event: PointerEvent) => {
+        if (resizeOrigin?.pointerId !== event.pointerId) return;
+        resizeOrigin = null; saveLayout();
+      };
+      resizeHandle.addEventListener('pointerup', finishResize);
+      resizeHandle.addEventListener('pointercancel', finishResize);
+
       let dragOrigin: { pointerX: number; pointerY: number; left: number; top: number } | null = null;
       let savedHeight = height;
       let userResized = false;
       let programmaticSize = false;
+      let resizeOrigin: { pointerId: number; pointerX: number; pointerY: number; width: number; height: number } | null = null;
       let saveTimer = 0;
       const clamp = () => {
         const rect = host.getBoundingClientRect();
@@ -233,17 +271,10 @@ async function openPageOverlay(tabId: number) {
           const rect = host.getBoundingClientRect();
           void chrome.runtime.sendMessage({
             type: 'GRABINSPO_SAVE_OVERLAY_LAYOUT',
-            layout: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+            layout: { left: rect.left, top: rect.top, width: rect.width, height: rect.height < 90 ? savedHeight : rect.height },
           });
         }, 220);
       };
-      const resizeObserver = new ResizeObserver(() => {
-        if (programmaticSize) return;
-        userResized = true;
-        savedHeight = host.offsetHeight;
-        saveLayout();
-      });
-      resizeObserver.observe(host);
 
       const onMessage = (event: MessageEvent) => {
         if (event.source !== frame.contentWindow || event.origin !== new URL(url).origin) return;
@@ -272,8 +303,9 @@ async function openPageOverlay(tabId: number) {
           requestAnimationFrame(() => { programmaticSize = false; });
           saveLayout();
         } else if (message?.type === 'GRABINSPO_CLOSE') {
-          resizeObserver.disconnect();
           window.removeEventListener('message', onMessage);
+          window.removeEventListener('resize', clamp);
+          window.clearTimeout(saveTimer);
           host.remove();
         } else if (message?.type === 'GRABINSPO_PANEL_MODE' && !userResized) {
           programmaticSize = true;
@@ -323,7 +355,7 @@ export default defineBackground(() => {
     }
 
     if (message?.type === 'GRABINSPO_SAVE_OVERLAY_LAYOUT') {
-      chrome.storage.local.set({ grabInSpoOverlayLayout: message.layout ?? {} })
+      chrome.storage.local.set({ grabInspoOverlayLayout: message.layout ?? {} })
         .then(() => sendResponse({ ok: true }))
         .catch(() => sendResponse({ ok: false }));
       return true;
