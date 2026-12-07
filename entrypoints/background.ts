@@ -397,6 +397,8 @@ export default defineBackground(() => {
         await performPlayerAction(tabId, index, 'toggle');
       } else if (message.type === 'GRABINSPO_SEEK') {
         await performPlayerAction(tabId, index, 'seek', Number(message.seconds) || 0);
+      } else if (message.type === 'GRABINSPO_STEP_FRAME') {
+        await performPlayerAction(tabId, index, 'step', Number(message.seconds) || 0);
       } else if (message.type === 'GRABINSPO_SET_SPEED') {
         await performPlayerAction(tabId, index, 'speed', Number(message.speed));
       } else if (message.type === 'GRABINSPO_SET_START' || message.type === 'GRABINSPO_SET_END' || message.type === 'GRABINSPO_SET_RANGE_TIME') {
