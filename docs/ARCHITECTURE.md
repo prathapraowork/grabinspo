@@ -1,37 +1,28 @@
 # Architecture
 
-- **In-page UI:** React app hosted in an extension iframe attached to a shadow-DOM host. The user can drag the top bar and resize from the lower-right handle, minimize, close and reopen it from the toolbar. Position and size persist with extension local storage.
-- **Background service worker:** opens/toggles the panel, coordinates active-tab access, reads video state and handles player commands.
-- **Page bridge / platform adapters:** inspect and control accessible HTML video elements. Site-specific adapters are still required for custom players.
-- **Media engine:** offscreen document and workers for frame extraction, crop, GIF/video encoding.
-- **Storage:** IndexedDB for temporary media/history; `chrome.storage.local` for the panel layout and preferences; session storage for active tab/video selection and capture points.
-- **Export:** clipboard, downloads and later the Figma handoff proof-of-concept.
+- **In-page UI:** React app inside an extension iframe attached to a shadow-DOM host. The user can drag by the top bar, resize from the lower-right handle, minimize, close and reopen from the toolbar. The drag uses stable screen coordinates to avoid movement feedback. Panel geometry is stored locally.
+- **Background service worker:** opens the panel, coordinates active-tab access, reads video state and handles player commands, still capture and downloads.
+- **Page bridge:** runs operations against accessible HTML video elements. It can sample decoded frames for GIFs and use MediaRecorder/captureStream for a selected segment where supported.
+- **GIF encoder:** `gifenc` runs in the extension UI context. Frame pixels are quantized and encoded locally in the browser.
+- **Storage:** IndexedDB stores temporary still/GIF capture blobs; `chrome.storage.local` stores preferences and panel layout; session storage stores the active tab/video selection and capture points.
+- **Export:** clipboard, downloads and a rich HTML clipboard payload for the Figma workflow.
 
 ## Guardrails
 
-- Local-first: no backend, accounts or cloud media storage in V1.
-- Report source, playback and exported quality separately.
-- Never upscale and label it native quality.
-- Frame stepping from a manually entered FPS is an estimate until the source frame rate is measured.
-- Canvas frame copy can fail when the browser taints the canvas or the site protects the stream.
+- Local-first; no accounts, backend or cloud media uploads in V1.
+- Source, playback and output quality must not be conflated.
+- Never upscale and label the output native source quality.
+- Frame stepping from a manually selected FPS is an estimate, not verified frame-accurate timing.
+- Canvas frame capture may fail for cross-origin or protected playback.
+- Direct full-video downloads require an exposed direct media file. HLS/DASH playlists and blob-only sources are not treated as direct downloadable files.
+- Segment downloads use MediaRecorder and depend on browser/player support. They are recorded WebM, not the original source file.
 - Do not bypass DRM or protected-stream restrictions.
-- Close VideoFrame resources and bound processing queues.
-- Test Chrome, Brave, Edge, Opera and Vivaldi from the start. Arc is temporary.
-- Begin with user-invoked `activeTab` access rather than permanent access to every website.
-- The page panel belongs to the tab where it was opened. Browser fullscreen and some site navigation flows can hide or remove it; reopen it from the toolbar.
+- Keep GIF duration and frame counts bounded to control memory.
+- Test Chrome, Brave, Edge, Opera and Vivaldi. Arc is a temporary compatibility target.
+- Start with user-invoked activeTab access rather than permanent access to every site.
 
 ## Reference review: ISOM Framerate Tool 1.5.0
 
-The user-provided ZIP was reviewed as a behavior and UX reference. Its panel is injected into the page in an isolated frame, has a top-bar drag handle and supports player selection, transport controls, speed, frame stepping, still capture, GIF range selection and downloads. Its macOS installer also compiles a native helper and depends on FFmpeg/ffprobe, yt-dlp and Native Messaging for selected GIF/download workflows.
+The user-provided ZIP was inspected for UX and capability reference. It uses an in-page draggable panel, multiple player selection, transport controls, speed, frame stepping, still capture, GIF range selection and downloads. Its macOS installer uses FFmpeg/ffprobe, yt-dlp and a native messaging helper for some stream and clipboard workflows.
 
-GrabInspo adopts the compact draggable in-page-panel interaction and multi-player/transport concepts. It does not reuse ISOM source code, branding or native helper. Browser-based media processing will be preferred where technically possible.
-
-## Technical proofs still required
-
-1. Overlay behavior in Brave and Chrome, including drag bounds, resize, layout persistence and page navigation.
-2. Standard HTML video playback control across representative sites.
-3. Still-frame clipboard behavior with CORS/protected-stream failures.
-4. Frame-rate detection and frame-accurate stepping.
-5. Browser-based GIF encoding and memory behavior.
-6. Figma clipboard payload: image plus separate clickable source URL.
-7. Cross-browser and custom-player compatibility.
+GrabInspo adopts the interaction patterns, not its source code, branding or native helper. Browser-only media processing is preferred where it works; restrictions are shown rather than bypassed.

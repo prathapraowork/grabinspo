@@ -5,23 +5,23 @@ A local-first Chromium desktop extension for capturing video references.
 ## Current foundation
 
 - WXT + React + TypeScript + Tailwind CSS v4
-- Manifest V3
-- Draggable, resizable in-page panel (never a separate desktop window)
-- Panel position and size persist between opens
-- Basic HTML video detection, play/pause, seeking, speed and capture-range markers
-- Copy still frame when the page allows canvas access
-- Distinct Simple and Full modes
-- Original GrabInspo vector brand assets and extension toolbar icon
-- GitHub Actions build and TypeScript checks
+- Manifest V3 with a draggable, resizable in-page panel
+- Panel position and size persisted between opens
+- Standard HTML video detection, playback, seek, speed and capture markers
+- Still-frame clipboard capture where the page permits canvas access
+- Browser-based GIF sampling and encoding with preview, copy and download
+- Direct-source video downloads and selected-segment recording where the player exposes a recordable stream
+- Grab, History and Settings tabs
+- Temporary local capture history in IndexedDB
+- Original GrabInspo brand SVGs and toolbar icon
 
-Still to build:
-- Site-specific player adapters for YouTube, Instagram, X, Vimeo and Telegram
-- Reliable source frame-rate detection and frame-accurate stepping
-- GIF export and preview
-- Selected-region capture
-- Source-quality analysis and supported video downloads
-- Figma clipboard workflow
-- Temporary local History and complete Settings UI
+Known limitations:
+- Player-specific adapters are still needed for robust YouTube, Instagram, X, Vimeo and Telegram support
+- Frame stepping uses an FPS estimate unless the source rate is available
+- GIF and segment recording depend on access to decoded video frames and may be blocked by some players
+- Direct video downloads only work when the player exposes a single downloadable MP4/WebM/MOV-style file
+- The Figma clipboard format needs a real paste test in Figma before it can be considered verified
+- Region capture/cropping and a native stream helper are not part of this current build
 
 ## Local development
 
@@ -40,16 +40,12 @@ Keep the WXT Terminal process running while developing. Saving source files in V
 
 ## One-click GitHub sync
 
-Double-click **Update GrabInspo.command** in the project folder. It pulls the latest `main` branch.
+Double-click **Update GrabInspo.command** in the project folder. It pulls the latest `main` branch and runs `npm install` when dependency files change. If dependencies changed, restart the WXT development server with `npm run dev`.
 
-When `npm run dev` is already running, WXT watches the project files and should rebuild/reload the pulled code. If dependency files changed, the updater runs `npm install` and tells you to restart the WXT dev server.
-
-If the dev server is not running, start it with `npm run dev`.
+For local code edits, leave `npm run dev` running. WXT handles rebuilds and development reloads after you save.
 
 ## Permissions and privacy
 
-The extension uses user-invoked `activeTab` access. Clicking GrabInspo grants temporary access to inspect and control standard HTML video elements in that tab.
+The extension uses user-invoked `activeTab` access. Clicking GrabInspo grants temporary access to inspect and control standard HTML video elements in that tab. The downloads permission is used only after you click a download action.
 
-Some custom players, protected media and cross-origin streams can block seeking or frame copying. GrabInspo does not bypass DRM or website restrictions. GIF, Figma export and video download are not implemented in this foundation.
-
-No backend, accounts or cloud media storage are included in V1.
+Capture history and preferences are stored locally. No backend, account or cloud media storage is included in V1. GrabInspo does not bypass DRM or website restrictions.

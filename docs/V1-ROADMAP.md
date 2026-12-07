@@ -1,48 +1,38 @@
 # V1 Roadmap
 
-## Milestone 0 — Foundation
+## Foundation and panel
 - [x] WXT + React + TypeScript scaffold
-- [x] Manifest V3 baseline
-- [x] Draggable in-page panel
-- [x] Manual resize handle and persisted panel placement
-- [x] GrabInspo toolbar and in-panel branding
-- [x] Simple / Full UI separation
-- [x] CI build and TypeScript checks
-- [ ] Verify panel drag/resize/minimize in Brave and Chrome
-- [ ] Verify in Edge, Opera and Vivaldi
+- [x] Manifest V3 foundation
+- [x] In-page draggable panel with stable pointer movement
+- [x] Manual resize handle and persistent position
+- [x] Simple / Full modes and three main tabs
+- [x] GrabInspo brand artwork and toolbar icon
+- [x] CI build and type-check
 
-## Milestone 1 — Video connection
-- [x] Standard HTML video detection
-- [x] Play/pause, +/-5 second seeking and playback speed
-- [x] Set/reset capture-range markers and editable time fields
-- [x] Multiple HTML video selection
-- [ ] Site-specific adapters for YouTube, Instagram, X, Vimeo and Telegram
-- [ ] Test custom players and embedded videos
+## Video connection
+- [x] Standard HTML video detection and multiple-player selection
+- [x] Play/pause, seek, playback speed and capture markers
+- [x] Still-frame copy where canvas access is allowed
+- [ ] Site-specific adapters and platform deep-link verification
+- [ ] Measured source FPS and truly frame-accurate stepping
 
-## Milestone 2 — Frame capture
-- [x] Basic still-frame copy when canvas access is allowed
-- [ ] Exact frame-rate detection and frame-accurate stepping
-- [ ] Selected-region crop UI and processing
-- [ ] Capture output quality reporting
+## Capture and export
+- [x] Browser-side GIF frame sampling and GIF encoding
+- [x] GIF preview, clipboard attempt and download
+- [x] Direct-source full video download when supported
+- [x] Selected-range recording where MediaRecorder captureStream is supported
+- [ ] Selected-region capture and crop applied to every output
+- [ ] Figma rich clipboard paste verified as separate image and clickable source URL
+- [ ] Broader source quality inspection and stream-container support
 
-## Milestone 3 — GIF/video
-- [ ] Browser-based GIF encoder and preview
-- [ ] Duration presets and full/selected-segment video downloads
-- [ ] Progress, cancellation, retry and error recovery
-- [ ] Distinguish original-source downloads from playback recordings
+## History and settings
+- [x] Local IndexedDB capture history
+- [x] History clear and retention controls
+- [x] Theme, GIF duration, FPS, output width and frame-step preferences
+- [x] Playback keyboard shortcuts
 
-## Milestone 4 — Figma
-- [ ] Clipboard still/GIF test
-- [ ] Timestamped source URL
-- [ ] Single-paste image + separate clickable URL proof
-- [ ] Figma companion plugin fallback if needed
-
-## Milestone 5 — History/settings
-- [ ] Temporary local History and retention controls
-- [ ] Theme, capture preferences and shortcuts
-- [ ] Complete Simple / Full mode polish
-
-## Milestone 6 — Release
-- [ ] Cross-browser test matrix
-- [ ] Error-state, permissions and memory testing
-- [ ] Store assets, privacy disclosures and packaging
+## Release checks
+- [ ] Brave and Chrome manual QA for drag, resize, player controls and exports
+- [ ] Edge, Opera and Vivaldi compatibility checks
+- [ ] Error, memory, large-GIF and repeated-capture testing
+- [ ] Store assets and privacy disclosures

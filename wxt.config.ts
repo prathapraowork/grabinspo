@@ -6,7 +6,7 @@ export default defineConfig({
   manifest: {
     name: 'GrabInspo',
     description: 'Capture video frames and motion references.',
-    permissions: ['activeTab', 'scripting', 'storage', 'clipboardWrite'],
+    permissions: ['activeTab', 'scripting', 'storage', 'clipboardWrite', 'downloads'],
     icons: { 16: 'icon-128.png', 32: 'icon-128.png', 48: 'icon-128.png', 128: 'icon-128.png' },
     action: { default_title: 'Open GrabInspo', default_icon: 'icon-128.png' },
     web_accessible_resources: [
