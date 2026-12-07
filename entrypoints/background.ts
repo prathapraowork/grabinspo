@@ -36,7 +36,7 @@ async function scanVideos(tabId: number): Promise<DetectedVideo[]> {
       const items = nodes.map((video, index) => {
         let elementId = video.getAttribute('data-grabinspo-video-id');
         if (!elementId) {
-          elementId = `gi-${crypto.randomUUID()}`;
+          elementId = `gi-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
           video.setAttribute('data-grabinspo-video-id', elementId);
         }
         const rect = video.getBoundingClientRect();
