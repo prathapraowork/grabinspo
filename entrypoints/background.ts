@@ -29,35 +29,52 @@ type DetectionState = {
 };
 
 async function scanVideos(tabId: number): Promise<DetectedVideo[]> {
-  const results = await chrome.scripting.executeScript({
-    target: { tabId, allFrames: true },
-    func: () => Array.from(document.querySelectorAll('video')).map((node, index) => {
-      const video = node as HTMLVideoElement;
-      let elementId = video.getAttribute('data-grabinspo-video-id');
-      if (!elementId) {
-        elementId = `gi-${crypto.randomUUID()}`;
-        video.setAttribute('data-grabinspo-video-id', elementId);
-      }
-      const cardTitle = video.closest('article')?.querySelector('h1,h2,[aria-label]')?.textContent?.trim();
-      return {
-        index,
-        elementId,
-        frameUrl: location.href,
-        label: cardTitle || video.getAttribute('aria-label') || (document.querySelectorAll('video').length > 1 ? `Video ${index + 1}` : document.title),
-        currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
-        duration: Number.isFinite(video.duration) ? video.duration : null,
-        paused: video.paused,
-        playbackRate: video.playbackRate || 1,
-        videoWidth: video.videoWidth,
-        videoHeight: video.videoHeight,
-        readyState: video.readyState,
-        poster: video.poster || null,
-        currentSrc: video.currentSrc || video.getAttribute('src') || null,
-        pageTitle: document.title,
-        pageUrl: location.href,
-      };
-    }),
+  const scanTarget = (allFrames: boolean) => chrome.scripting.executeScript({
+    target: allFrames ? { tabId, allFrames: true } : { tabId },
+    func: () => {
+      const nodes = Array.from(document.querySelectorAll('video')) as HTMLVideoElement[];
+      const items = nodes.map((video, index) => {
+        let elementId = video.getAttribute('data-grabinspo-video-id');
+        if (!elementId) {
+          elementId = `gi-${crypto.randomUUID()}`;
+          video.setAttribute('data-grabinspo-video-id', elementId);
+        }
+        const rect = video.getBoundingClientRect();
+        const visible = rect.width > 80 && rect.height > 60 && rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight && rect.left < window.innerWidth;
+        const area = Math.max(0, Math.min(1, (rect.width * rect.height) / Math.max(1, window.innerWidth * window.innerHeight)));
+        const score = (visible ? 100 : 0) + (video.readyState >= 2 ? 20 : 0) + (video.videoWidth > 0 ? 20 : 0) + (!video.paused ? 10 : 0) + area * 10;
+        const cardTitle = video.closest('article')?.querySelector('h1,h2,[aria-label]')?.textContent?.trim();
+        return {
+          score,
+          video: {
+            index,
+            elementId,
+            frameUrl: location.href,
+            label: cardTitle || video.getAttribute('aria-label') || (nodes.length > 1 ? `Video ${index + 1}` : document.title),
+            currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
+            duration: Number.isFinite(video.duration) ? video.duration : null,
+            paused: video.paused,
+            playbackRate: video.playbackRate || 1,
+            videoWidth: video.videoWidth,
+            videoHeight: video.videoHeight,
+            readyState: video.readyState,
+            poster: video.poster || null,
+            currentSrc: video.currentSrc || video.getAttribute('src') || null,
+            pageTitle: document.title,
+            pageUrl: location.href,
+          },
+        };
+      });
+      return items.sort((a, b) => b.score - a.score).map(item => item.video);
+    },
   });
+  let results: Awaited<ReturnType<typeof scanTarget>>;
+  try {
+    results = await scanTarget(true);
+  } catch {
+    // A restricted cross-origin frame must not stop the top-level page from being scanned.
+    results = await scanTarget(false);
+  }
   const videos = results.flatMap((result) => {
     const items = (result.result ?? []) as Omit<DetectedVideo, 'frameId'>[];
     return items.map((item) => ({ ...item, frameId: result.frameId }));
