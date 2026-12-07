@@ -334,8 +334,9 @@ async function downloadSegment(tabId: number, selected: DetectedVideo, start: nu
       if (video.mediaKeys) throw new Error('Protected video cannot be recorded.');
       if (!Number.isFinite(video.duration) || rangeStart < 0 || rangeEnd <= rangeStart || rangeEnd > video.duration) throw new Error('Set valid Start and End points first.');
       if (rangeEnd - rangeStart > 120) throw new Error('Selected-segment recordings are limited to 120 seconds.');
-      if (typeof video.captureStream !== 'function') throw new Error('This player does not expose a recordable stream.');
-      const stream = video.captureStream();
+      const captureStream = (video as HTMLVideoElement & { captureStream?: () => MediaStream }).captureStream;
+      if (typeof captureStream !== 'function') throw new Error('This player does not expose a recordable stream.');
+      const stream = captureStream.call(video);
       if (!stream.getVideoTracks().length) throw new Error('No recordable video track is available.');
       const mimeType = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find((type) => MediaRecorder.isTypeSupported(type));
       if (!mimeType) throw new Error('This browser cannot encode a WebM segment.');
@@ -586,6 +587,7 @@ export default defineBackground(() => {
           const video=await inspectVideo(tabId,selected);
           return {ok:true,dataUrl,video,captureStart:detection.captureStart,captureEnd:detection.captureEnd};
         }catch(canvasError){
+          if(canvasError instanceof Error && /protected/i.test(canvasError.message)) throw canvasError;
           const fallback=await captureVisibleStill(tabId,selected);
           const video=await inspectVideo(tabId,selected);
           return {ok:true,fallback,...fallback,video,captureStart:detection.captureStart,captureEnd:detection.captureEnd,warning:canvasError instanceof Error?canvasError.message:'Direct frame read blocked'};
