@@ -254,7 +254,9 @@ export function FloatingApp(){
       for(let index=0;index<response.frames.length;index++){
         if(cancelRef.current)throw new Error('GIF creation cancelled.');
         setProgress(`Encoding frame ${index+1} of ${response.frames.length}…`);
-        const bitmap=await createImageBitmap(await toBlob(response.frames[index]));
+        const frameData=response.frames[index];
+        if(!frameData)throw new Error('A captured GIF frame was missing.');
+        const bitmap=await createImageBitmap(await toBlob(frameData));
         try{
           const canvas=document.createElement('canvas');canvas.width=response.width??bitmap.width;canvas.height=response.height??bitmap.height;
           const context=canvas.getContext('2d',{willReadFrequently:true});
