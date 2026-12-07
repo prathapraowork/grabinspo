@@ -213,21 +213,17 @@ export function FloatingApp(){
     try{await addCapture({kind,blob,title:video.pageTitle,sourceUrl:timestampUrl(video.pageUrl,time),startTime:time,endTime});setHistoryKey(value=>value+1);}
     catch(error){message(error instanceof Error?error.message:'Could not save to local History.',true);}
   };
-  const getStillBlob=async()=>{
+  const getStillBlob=async():Promise<{blob:Blob;screenFallback:boolean}>=>{
     if(!video)throw new Error('Connect GrabInspo to a video first.');
     const response=await perform('GRABINSPO_COPY_STILL');
     if(!response?.ok)throw new Error(response?.error??'Could not capture a still frame.');
-    if(response.dataUrl)return toBlob(response.dataUrl);
-    if(response.fallback){
-      const blob=await cropVisibleFrame(response.fallback);
-      if(response.warning)message('Copied the visible video frame. The website blocks direct source-pixel access.');
-      return blob;
-    }
+    if(response.dataUrl)return {blob:await toBlob(response.dataUrl),screenFallback:false};
+    if(response.fallback)return {blob:await cropVisibleFrame(response.fallback),screenFallback:true};
     throw new Error('The player did not return a frame.');
   };
   const copyStill=async()=>{
     setCopying(true);
-    try{const blob=await getStillBlob();await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);await recordHistory('still',blob,video?.currentTime??0);message('Still frame copied.');}
+    try{const capture=await getStillBlob();await navigator.clipboard.write([new ClipboardItem({'image/png':capture.blob})]);await recordHistory('still',capture.blob,video?.currentTime??0);message(capture.screenFallback?'Visible video frame copied. Its resolution is limited to the on-screen video.':'Still frame copied.');}
     catch(error){message(error instanceof Error?error.message:'Still-frame capture failed.',true);}
     finally{setCopying(false);}
   };
@@ -315,7 +311,8 @@ export function FloatingApp(){
   const copyToFigma=async()=>{
     setCopying(true);
     try{
-      const blob=await getStillBlob();
+      const capture=await getStillBlob();
+      const blob=capture.blob;
       const png=await blobToPng(blob);
       const at=video?.currentTime??0;
       const source=timestampUrl(video?.pageUrl??'',at);
@@ -331,7 +328,7 @@ export function FloatingApp(){
         'text/plain':new Blob([source],{type:'text/plain'}),
       })]);
       await recordHistory('still',blob,at);
-      message('Clipboard prepared. Paste into Figma to check the image and source link.');
+      message(capture.screenFallback?'Clipboard prepared with a visible-resolution frame. Paste into Figma to check the image and source link.':'Clipboard prepared. Paste into Figma to check the image and source link.');
     }catch(error){message(error instanceof Error?error.message:'Copy to Figma failed.',true);}
     finally{setCopying(false);}
   };
@@ -370,6 +367,7 @@ export function FloatingApp(){
         <section className="source-card">
           <div className="source-title"><div><span className="eyebrow">CURRENT VIDEO</span><h1 title={video?.pageTitle}>{video?.pageTitle??'No video connected'}</h1></div><span className={`status ${video&&!video.paused?'playing':''}`}>{video?(video.paused?'Paused':'Playing'):'Not connected'}</span></div>
           {videos.length>1&&<select className="media-select" aria-label="Select video" value={video?.index??0} onChange={event=>{invalidateGif();void perform('GRABINSPO_SELECT_VIDEO',{index:Number(event.target.value)});}}>{videos.map(item=><option key={`${item.frameId}-${item.elementId}`} value={item.index}>{item.label||`Video ${item.index+1}`}</option>)}</select>}
+          {!video&&<p className="helper-text">No accessible HTML video was found. Start the video or open it directly in this tab. Custom players and some embedded or protected videos need a separate adapter.</p>}
           {mode==='full'&&video&&<div className="video-meta">{video.videoWidth||'—'} × {video.videoHeight||'—'} · {timeLabel(video.duration)}</div>}
         </section>
         <section className="card controls-card">
