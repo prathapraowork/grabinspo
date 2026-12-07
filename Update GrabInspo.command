@@ -2,29 +2,24 @@
 set -e
 cd "$(dirname "$0")"
 
+OLD_HEAD="$(git rev-parse HEAD)"
 echo ""
-echo "======================================"
-echo "       GrabInspo — One-click Update"
-echo "======================================"
-echo ""
-echo "Fetching the latest project from GitHub..."
+echo "GrabInspo — Sync latest GitHub changes"
+echo "--------------------------------------"
 git pull --ff-only origin main
 
-echo ""
-echo "Checking and installing dependencies..."
-npm install
+CHANGED="$(git diff --name-only "$OLD_HEAD" HEAD)"
+if echo "$CHANGED" | grep -Eq '^(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock)$'; then
+  echo ""
+  echo "Dependency files changed. Installing packages..."
+  npm install
+  echo ""
+  echo "Restart the WXT dev server with: npm run dev"
+else
+  echo ""
+  echo "Source updated. If 'npm run dev' is running, WXT will rebuild and reload it."
+  echo "If the dev server is stopped, start it with: npm run dev"
+fi
 
 echo ""
-echo "Building the development extension..."
-npm run build:dev
-
-echo ""
-echo "Opening Brave Extensions..."
-open -a "Brave Browser" "brave://extensions" || open "brave://extensions"
-
-echo ""
-echo "Update build completed."
-echo "On brave://extensions, click Reload on the GrabInspo card."
-echo "Then refresh the video tab and reopen GrabInspo."
-echo ""
-read -r "REPLY?Press Return to close this window..."
+read -r "REPLY?Press Return to close..."

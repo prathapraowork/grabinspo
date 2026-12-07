@@ -6,22 +6,22 @@ A local-first Chromium desktop extension for capturing video references.
 
 - WXT + React + TypeScript + Tailwind CSS v4
 - Manifest V3
-- Draggable, resizable in-page panel (not a separate desktop window)
+- Draggable, resizable in-page panel (never a separate desktop window)
 - Panel position and size persist between opens
-- Basic HTML video detection, play/pause, seeking, speed and range markers
+- Basic HTML video detection, play/pause, seeking, speed and capture-range markers
 - Copy still frame when the page allows canvas access
 - Distinct Simple and Full modes
-- Brand assets from `public/branding/`
+- Original GrabInspo vector brand assets and extension toolbar icon
 - GitHub Actions build and TypeScript checks
 
 Still to build:
 - Site-specific player adapters for YouTube, Instagram, X, Vimeo and Telegram
-- Reliable frame-rate detection and exact frame stepping
+- Reliable source frame-rate detection and frame-accurate stepping
 - GIF export and preview
 - Selected-region capture
 - Source-quality analysis and supported video downloads
 - Figma clipboard workflow
-- Temporary local History and full Settings UI
+- Temporary local History and complete Settings UI
 
 ## Local development
 
@@ -36,13 +36,15 @@ npm run dev
 
 Load the unpacked extension from `.output/chrome-mv3-dev` in `brave://extensions` or `chrome://extensions`. Enable Developer mode and choose **Load unpacked**.
 
-The WXT dev server watches source files and handles development rebuilds/reloads. Keep its Terminal window open while working.
+Keep the WXT Terminal process running while developing. Saving source files in VS Code triggers WXT rebuilds and development reloads.
 
-## One-click update from GitHub
+## One-click GitHub sync
 
-On macOS, double-click `Update GrabInspo.command`. It pulls the latest `main`, installs dependency changes and rebuilds the development output. It then opens Brave's Extensions page so you can press Reload once. Stop any existing WXT dev server before using this script; restart it afterward with `npm run dev` for continuous hot reload.
+Double-click **Update GrabInspo.command** in the project folder. It pulls the latest `main` branch.
 
-You can also run `npm run sync` in Terminal. For changes made directly in VS Code, keep `npm run dev` running; saving files triggers WXT's development rebuild.
+When `npm run dev` is already running, WXT watches the project files and should rebuild/reload the pulled code. If dependency files changed, the updater runs `npm install` and tells you to restart the WXT dev server.
+
+If the dev server is not running, start it with `npm run dev`.
 
 ## Permissions and privacy
 
