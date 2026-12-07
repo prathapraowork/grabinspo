@@ -74,12 +74,12 @@ const cropVisibleFrame=async(fallback:CaptureFallback)=>{
 function countGifFrames(bytes:Uint8Array){
   if(bytes.length<13||String.fromCharCode(...bytes.slice(0,6))!=='GIF89a'&&String.fromCharCode(...bytes.slice(0,6))!=='GIF87a')return 0;
   let offset=13;
-  const packed=bytes[10];
+  const packed=bytes[10] ?? 0;
   if(packed&0x80)offset+=3*(1<<((packed&0x07)+1));
   let frames=0;
   const skipSubBlocks=()=>{
     while(offset<bytes.length){
-      const size=bytes[offset++];
+      const size=bytes[offset++] ?? 0;
       if(size===0)return;
       offset+=size;
     }
@@ -102,7 +102,7 @@ function countGifFrames(bytes:Uint8Array){
     }else if(marker===0x2c){
       if(offset+9>bytes.length)break;
       offset+=8;
-      const imagePacked=bytes[offset++];
+      const imagePacked=bytes[offset++] ?? 0;
       if(imagePacked&0x80)offset+=3*(1<<((imagePacked&0x07)+1));
       offset++; // LZW minimum code size
       skipSubBlocks();
