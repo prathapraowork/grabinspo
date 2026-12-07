@@ -8,17 +8,17 @@ class RenderErrorBoundary extends React.Component<
   { children: React.ReactNode },
   { error: string | null }
 > {
-  state = { error: null as string | null };
+  override state = { error: null as string | null };
 
   static getDerivedStateFromError(error: unknown) {
     return { error: error instanceof Error ? error.message : String(error) };
   }
 
-  componentDidCatch(error: unknown) {
+  override componentDidCatch(error: unknown) {
     console.error('[GrabInspo] UI render failed:', error);
   }
 
-  render() {
+  override render() {
     if (this.state.error) {
       return (
         <main className="shell theme-dark" style={{ padding: 20, gap: 10, overflow: 'auto' }}>
