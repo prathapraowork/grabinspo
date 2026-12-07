@@ -11,13 +11,14 @@
     "build:edge": "wxt build -b edge",
     "zip": "wxt zip",
     "typecheck": "tsc --noEmit",
-    "sync": "git pull --ff-only origin main && npm install"
+    "sync": "git pull --ff-only origin main && npm install",
+    "postinstall": "node scripts/copy-gif-worker.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zustand": "^5.0.0",
-    "gifenc": "^1.0.3"
+    "gif.js": "^0.2.0"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.287",
