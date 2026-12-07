@@ -498,8 +498,9 @@ async function openPageOverlay(tabId: number) {
         else if(m.type==='GRABINSPO_MINIMIZE'){savedHeight=host.offsetHeight>90?host.offsetHeight:savedHeight;host.style.height='56px';saveLayout();}
         else if(m.type==='GRABINSPO_RESTORE'){host.style.height=Math.min(savedHeight||520,window.innerHeight-16)+'px';saveLayout();}
         else if(m.type==='GRABINSPO_CLOSE'){window.removeEventListener('message',onMessage);window.removeEventListener('resize',clamp);clearTimeout(saveTimer);host.remove();}
-        else if(m.type==='GRABINSPO_PANEL_MODE'&&!userResized&&m.tab==='grab'){
-          const target=m.mode==='full'?600:440;host.style.height=Math.min(target,window.innerHeight-16)+'px';savedHeight=host.offsetHeight;
+        else if(m.type==='GRABINSPO_PANEL_MODE'&&!userResized){
+          const target=m.tab==='settings'?620:m.tab==='history'?560:(m.mode==='full'?600:440);
+          host.style.height=Math.min(target,window.innerHeight-16)+'px';savedHeight=host.offsetHeight;
         } else if(m.type==='GRABINSPO_HIDE_FOR_CAPTURE'){host.style.visibility='hidden';}
         else if(m.type==='GRABINSPO_SHOW_AFTER_CAPTURE'){host.style.visibility='visible';}
       };
