@@ -1,20 +1,29 @@
 # GrabInspo Importer for Figma
 
-The browser clipboard treats PNG, HTML and plain text as alternative representations of one copied item. It cannot guarantee that Figma will create two separate canvas objects from one standard paste.
+The importer supports still references and actual animated GIF files.
 
-This companion development plugin reads the clipboard payload written by GrabInspo and creates:
-1. The captured image.
-2. A separate text layer containing the original timestamped source URL, with a clickable hyperlink.
+## Import an animated GIF
+
+1. In GrabInspo, set the capture range and click **Download GIF**.
+2. Click **Copy to Figma** in GrabInspo. This copies the timestamped source URL and a still reference.
+3. In Figma, run **Plugins → Development → GrabInspo Importer**.
+4. Choose the downloaded `.gif` file.
+5. Leave Source URL empty to read the URL from the clipboard, or paste it manually.
+6. Click **Import animated GIF + source**.
+7. The plugin creates the animated GIF fill and a separate clickable source URL text layer.
+
+Figma displays the GIF as a still on the editor canvas. Open Presentation view to see the animation.
+
+## Import a still reference
+
+1. Click **Copy to Figma** in GrabInspo.
+2. Run the importer.
+3. Click **Import copied still + source**.
 
 ## One-time local setup
 
 1. In Figma, open **Plugins → Development → Import plugin from manifest…**
 2. Select this folder's `manifest.json`.
-3. Open a Figma design file.
-4. In GrabInspo, click **Copy to Figma** on the video you want.
-5. In Figma, run **Plugins → Development → GrabInspo Importer**.
-6. Click **Import clipboard into canvas**.
+3. Run **GrabInspo Importer** from Plugins → Development.
 
-The importer asks to read the clipboard through the button click. It does not send the image or URL to any server.
-
-This is a development plugin. It is not yet published to the Figma Community.
+All media processing stays local. This is a development plugin, not published to the Figma Community.

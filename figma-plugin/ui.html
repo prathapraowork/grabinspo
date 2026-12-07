@@ -4,66 +4,123 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <style>
-    *{box-sizing:border-box}body{margin:0;padding:16px;font:12px Inter,Arial,sans-serif;color:var(--figma-color-text,#222);background:var(--figma-color-bg,#fff)}
-    h1{font-size:14px;margin:0 0 6px;font-weight:650}p{font-size:11px;line-height:1.45;color:var(--figma-color-text-secondary,#666);margin:0 0 14px}
+    *{box-sizing:border-box}
+    body{margin:0;padding:16px;font:12px Inter,Arial,sans-serif;color:var(--figma-color-text,#222);background:var(--figma-color-bg,#fff)}
+    h1{font-size:15px;margin:0 0 5px;font-weight:650}
+    p{font-size:11px;line-height:1.45;color:var(--figma-color-text-secondary,#666);margin:0 0 12px}
+    .group{padding:11px;border:1px solid var(--figma-color-border,#ddd);border-radius:9px;margin:10px 0}
+    .label{display:block;margin:0 0 6px;font-size:10px;font-weight:650;color:var(--figma-color-text,#222)}
+    input[type=file],input[type=url]{width:100%;font:11px Inter,Arial,sans-serif;margin:0 0 8px}
+    input[type=url]{padding:8px 9px;border:1px solid var(--figma-color-border,#ddd);border-radius:6px;color:var(--figma-color-text,#222);background:var(--figma-color-bg,#fff)}
     button{width:100%;border:0;border-radius:7px;padding:10px 12px;background:#1552a0;color:white;font-weight:600;cursor:pointer}
-    button:disabled{opacity:.55;cursor:wait}#status{min-height:18px;margin-top:10px;font-size:10px;color:var(--figma-color-text-secondary,#666)}
+    button.secondary{margin-top:7px;background:var(--figma-color-bg-secondary,#eee);color:var(--figma-color-text,#222);border:1px solid var(--figma-color-border,#ddd)}
+    button:disabled{opacity:.55;cursor:wait}
+    #status{min-height:20px;margin-top:10px;font-size:10px;line-height:1.4;color:var(--figma-color-text-secondary,#666)}
+    .hint{font-size:10px;margin-top:7px}
   </style>
 </head>
 <body>
   <h1>GrabInspo Importer</h1>
-  <p>After using Copy to Figma in GrabInspo, click below. The importer creates the captured image and a separate clickable source URL.</p>
-  <button id="import">Import clipboard into canvas</button>
-  <div id="status" role="status">Ready when your GrabInspo capture is copied.</div>
+  <p>Import the downloaded animated GIF into Figma, with its source URL as a separate clickable text layer.</p>
+  <div class="group">
+    <label class="label" for="gif-file">1. Choose downloaded GIF</label>
+    <input id="gif-file" type="file" accept=".gif,image/gif">
+    <label class="label" for="source-url">2. Source URL (optional)</label>
+    <input id="source-url" type="url" placeholder="Paste source URL, or copy it from GrabInspo first">
+    <button id="import-gif">Import animated GIF + source</button>
+    <p class="hint">Click Copy to Figma in GrabInspo before opening the importer. The source URL can then be read from the clipboard.</p>
+  </div>
+  <div class="group">
+    <label class="label">Import a still reference instead</label>
+    <button id="import-still" class="secondary">Import copied still + source</button>
+  </div>
+  <div id="status" role="status">Choose a GIF or copy a still reference in GrabInspo.</div>
   <script>
-    const button=document.getElementById('import');
+    const gifInput=document.getElementById('gif-file');
+    const sourceInput=document.getElementById('source-url');
+    const gifButton=document.getElementById('import-gif');
+    const stillButton=document.getElementById('import-still');
     const status=document.getElementById('status');
     const setStatus=(text,error=false)=>{status.textContent=text;status.style.color=error?'#c5483d':'';};
     const parseSourceFromHtml=(html)=>{
-      try{const doc=new DOMParser().parseFromString(html,'text/html');const link=doc.querySelector('a[href]');return link?.href||'';}catch{return '';}
+      try{const doc=new DOMParser().parseFromString(html,'text/html');return doc.querySelector('a[href]')?.href||'';}catch{return '';}
     };
-    const imageDimensions=(blob)=>new Promise((resolve,reject)=>{
-      const url=URL.createObjectURL(blob),image=new Image();
-      image.onload=()=>{const value={width:image.naturalWidth,height:image.naturalHeight};URL.revokeObjectURL(url);resolve(value);};
-      image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not read the copied image dimensions.'));};
-      image.src=url;
-    });
-    button.addEventListener('click',async()=>{
-      button.disabled=true;setStatus('Reading the GrabInspo clipboard…');
+    const sourceFromClipboard=async()=>{
+      if(!navigator.clipboard?.read)return '';
+      const items=await navigator.clipboard.read();
+      for(const item of items){
+        for(const type of item.types){
+          if(type==='text/html'){
+            const html=await (await item.getType(type)).text();
+            const url=parseSourceFromHtml(html);if(url)return url;
+          }
+          if(type==='text/plain'){
+            const value=(await (await item.getType(type)).text()).trim();
+            if(/^https?:\/\//i.test(value))return value;
+          }
+          if(type==='web application/x-grabinspo-capture+json'){
+            try{const data=JSON.parse(await (await item.getType(type)).text());if(/^https?:\/\//i.test(data.sourceUrl||''))return data.sourceUrl;}catch{}
+          }
+        }
+      }
+      return '';
+    };
+    const imageDimensions=async(file)=>{
+      const bitmap=await createImageBitmap(file);
+      try{return {width:bitmap.width,height:bitmap.height};}finally{bitmap.close();}
+    };
+    const sendImport=(bytes,format,sourceUrl,dimensions)=>{
+      parent.postMessage({pluginMessage:{type:'create-grabinspo-reference',bytes:Array.from(bytes),format,sourceUrl,...dimensions}},'*');
+    };
+    const setBusy=(value)=>{gifButton.disabled=value;stillButton.disabled=value;};
+    gifButton.addEventListener('click',async()=>{
+      setBusy(true);setStatus('Preparing animated GIF…');
       try{
-        if(!navigator.clipboard?.read)throw new Error('Clipboard read is unavailable in this Figma session. Try enabling clipboard access for Figma in your browser.');
+        const file=gifInput.files?.[0];
+        if(!file)throw new Error('Choose the downloaded .gif file first.');
+        if(file.type!=='image/gif'&&!file.name.toLowerCase().endsWith('.gif'))throw new Error('The selected file is not a GIF.');
+        if(file.size>40*1024*1024)throw new Error('This GIF is larger than 40 MB. Shorten the clip or reduce its output size.');
+        const sourceUrl=sourceInput.value.trim()||await sourceFromClipboard();
+        if(!/^https?:\/\//i.test(sourceUrl))throw new Error('Click Copy to Figma in GrabInspo first, or paste the source URL above.');
+        const dimensions=await imageDimensions(file);
+        if(dimensions.width>4096||dimensions.height>4096)throw new Error('Figma supports GIF dimensions up to 4096 × 4096.');
+        const bytes=new Uint8Array(await file.arrayBuffer());
+        sendImport(bytes,'gif',sourceUrl,dimensions);
+        setStatus('Importing GIF and clickable source link…');
+      }catch(error){setStatus(error instanceof Error?error.message:'Could not import the GIF.',true);setBusy(false);}
+    });
+    stillButton.addEventListener('click',async()=>{
+      setBusy(true);setStatus('Reading copied still reference…');
+      try{
+        if(!navigator.clipboard?.read)throw new Error('Clipboard reading is unavailable. Copy to Figma again, or use the GIF file workflow.');
         const items=await navigator.clipboard.read();
-        let imageBlob=null,sourceUrl='',metadata=null;
+        let imageBlob=null,sourceUrl='';
         for(const item of items){
           for(const type of item.types){
             if(type==='image/png'&&!imageBlob)imageBlob=await item.getType(type);
-            else if(type==='text/html'&&!sourceUrl){
-              const html=await (await item.getType(type)).text();
-              sourceUrl=parseSourceFromHtml(html);
-            }else if(type==='text/plain'&&!sourceUrl){
-              const text=await (await item.getType(type)).text();
-              if(/^https?:\/\//i.test(text.trim()))sourceUrl=text.trim();
+            else if(type==='text/html'&&!sourceUrl)sourceUrl=parseSourceFromHtml(await (await item.getType(type)).text());
+            else if(type==='text/plain'&&!sourceUrl){
+              const value=(await (await item.getType(type)).text()).trim();
+              if(/^https?:\/\//i.test(value))sourceUrl=value;
             }else if(type==='web application/x-grabinspo-capture+json'){
-              try{metadata=JSON.parse(await (await item.getType(type)).text());}catch{}
+              try{sourceUrl=JSON.parse(await (await item.getType(type)).text()).sourceUrl||sourceUrl;}catch{}
             }
           }
         }
-        sourceUrl=metadata?.sourceUrl||sourceUrl;
-        if(!imageBlob)throw new Error('No GrabInspo PNG was found. Go back to the video and click Copy to Figma first.');
-        if(!sourceUrl)throw new Error('The copied source URL is missing. Copy the reference again from GrabInspo.');
+        if(!imageBlob)throw new Error('No GrabInspo PNG was found. Click Copy to Figma on the video first.');
+        if(!sourceUrl)throw new Error('The copied source URL is missing.');
         const dimensions=await imageDimensions(imageBlob);
-        const bytes=Array.from(new Uint8Array(await imageBlob.arrayBuffer()));
-        parent.postMessage({pluginMessage:{type:'create-grabinspo-reference',bytes,sourceUrl,...dimensions}},'*');
-        setStatus('Adding image and clickable source link…');
-      }catch(error){
-        setStatus(error instanceof Error?error.message:'Could not read the clipboard.',true);
-        button.disabled=false;
-      }
+        sendImport(new Uint8Array(await imageBlob.arrayBuffer()),'png',sourceUrl,dimensions);
+        setStatus('Adding still frame and clickable source link…');
+      }catch(error){setStatus(error instanceof Error?error.message:'Could not read the copied reference.',true);setBusy(false);}
     });
     window.onmessage=(event)=>{
       const message=event.data?.pluginMessage;
-      if(message?.type==='import-complete'){setStatus('Added to the Figma canvas.');button.disabled=false;}
-      if(message?.type==='import-error'){setStatus(message.message||'Import failed.',true);button.disabled=false;}
+      if(message?.type==='import-complete'){
+        setStatus(message.format==='gif'?'Animated GIF imported. It plays in Presentation view.':'Added still frame and clickable source link.');
+        setBusy(false);
+      }
+      if(message?.type==='import-error'){setStatus(message.message||'Import failed.',true);setBusy(false);}
     };
   </script>
 </body>
