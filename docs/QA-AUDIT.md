@@ -2,9 +2,9 @@
 
 ## Automated checks
 
-- Chromium MV3 production build: passed on commit `0303543308c1936721c243bee2ad3d4d5eee1566`.
-- TypeScript check: passed on commit `0303543308c1936721c243bee2ad3d4d5eee1566`.
-- The subsequent video-scan fallback change is running through CI separately. See GitHub Actions for its final result.
+- Chromium MV3 production build: passed on latest UI commit `7f026cc88231e922771cba9e9cf9d75fc52ca93e`.
+- TypeScript check: passed on the same commit.
+- GitHub Actions run: https://github.com/prathapraowork/grabinspo/actions/runs/47725751349
 
 ## Changes made from the reported failures
 
