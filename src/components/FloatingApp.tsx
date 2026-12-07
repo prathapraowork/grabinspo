@@ -188,6 +188,7 @@ export function FloatingApp(){
   const [progress,setProgress]=useState(''),[downloadMode,setDownloadMode]=useState<'full'|'segment'>('full');
   const [seekDraft,setSeekDraft]=useState<number|null>(null);
   const cancelRef=useRef(false),dragPointer=useRef<number|null>(null);
+  const gifEncoderRef=useRef<GIF|null>(null),gifRenderStartedRef=useRef(false);
   const mode=useGrabStore(state=>state.mode),setMode=useGrabStore(state=>state.setMode);
   const message=useCallback((text:string,isError=false)=>{setStatus(text);setStatusError(isError);},[]);
   const theme=preferences.theme==='system'?(systemLight?'light':'dark'):preferences.theme;
@@ -298,6 +299,8 @@ export function FloatingApp(){
         dither:'FloydSteinberg-serpentine',
         workerScript:chrome.runtime.getURL('/vendor/gif.worker.js'),
       });
+      gifEncoderRef.current=encoder;
+      gifRenderStartedRef.current=false;
       encoder.on('progress',(value:number)=>setProgress(`Encoding GIF… ${Math.round(value*100)}%`));
       const finished=new Promise<Blob>((resolve,reject)=>{
         encoder!.on('finished',resolve);
@@ -319,6 +322,7 @@ export function FloatingApp(){
       }
       if(cancelRef.current)throw new Error('GIF creation cancelled.');
       setProgress('Encoding GIF with high-quality dithering…');
+      gifRenderStartedRef.current=true;
       encoder.render();
       const blob=await finished;
       if(cancelRef.current)throw new Error('GIF creation cancelled.');
@@ -332,11 +336,12 @@ export function FloatingApp(){
       message(`Animated GIF verified · ${encodedFrameCount} frames · ${fps.toFixed(1)} FPS · ${width}×${height} · ${Math.round(blob.size/1024)} KB`);
       return blob;
     }finally{
-      if(encoder&&cancelRef.current){try{encoder.abort();}catch{}}
+      if(encoder&&cancelRef.current&&gifRenderStartedRef.current){try{encoder.abort();}catch{}}
+      gifEncoderRef.current=null;gifRenderStartedRef.current=false;
       setGifBusy(false);setProgress('');
     }
   };
-  const cancelGif=async()=>{cancelRef.current=true;setProgress('Cancelling…');try{await send('GRABINSPO_CANCEL_GIF');}catch{}};
+  const cancelGif=async()=>{cancelRef.current=true;setProgress('Cancelling…');if(gifRenderStartedRef.current){try{gifEncoderRef.current?.abort();}catch{}}try{await send('GRABINSPO_CANCEL_GIF');}catch{}};
   const downloadGif=async()=>{
     try{const blob=gifBlob??await makeGif();downloadBlob(blob,`${safeName(video?.pageTitle??'GrabInspo')}-${Math.floor(start??0)}s.gif`);message('GIF download started.');}
     catch(error){message(error instanceof Error?error.message:'GIF download failed.',true);}

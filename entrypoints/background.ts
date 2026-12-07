@@ -662,7 +662,8 @@ export default defineBackground(() => {
         const video=await inspectVideo(tabId,selected);
         if(!video?.duration)throw new Error('A finite video duration is required for GIF capture.');
         const start=Number(message.start),end=Number(message.end);
-        const result=await captureGifFrames(tabId,selected,start,end,Number(message.fps)||12,Number(message.maxWidth)||640);
+        const requestedFps=Number(message.fps),requestedWidth=Number(message.maxWidth);
+        const result=await captureGifFrames(tabId,selected,start,end,Number.isFinite(requestedFps)&&requestedFps>0?requestedFps:15,Number.isFinite(requestedWidth)?requestedWidth:1280);
         return {ok:true,...result,video};
       }else if(message.type==='GRABINSPO_CANCEL_GIF'){
         await chrome.scripting.executeScript({target:{tabId,frameIds:[selected.frameId]},func:()=>document.documentElement.setAttribute('data-grabinspo-gif-cancel','true')});
