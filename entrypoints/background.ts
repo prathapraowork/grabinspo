@@ -607,7 +607,7 @@ export default defineBackground(() => {
           if(canvasError instanceof Error && /protected/i.test(canvasError.message)) throw canvasError;
           const fallback=await captureVisibleStill(tabId,selected);
           const video=await inspectVideo(tabId,selected);
-          return {ok:true,fallback,...fallback,video,captureStart:detection.captureStart,captureEnd:detection.captureEnd,warning:canvasError instanceof Error?canvasError.message:'Direct frame read blocked'};
+          return {ok:true,fallback,video,captureStart:detection.captureStart,captureEnd:detection.captureEnd,warning:canvasError instanceof Error?canvasError.message:'Direct frame read blocked'};
         }
       }else if(message.type==='GRABINSPO_CAPTURE_GIF'){
         const video=await inspectVideo(tabId,selected);
