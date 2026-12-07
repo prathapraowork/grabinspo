@@ -2,60 +2,52 @@
 
 A local-first Chromium desktop extension for capturing video references.
 
-**V1 browser targets:** Chrome, Brave, Edge, Opera and Vivaldi on macOS and Windows. Arc is a temporary compatibility target. Chromium-based does not guarantee identical API behavior, so each browser needs testing.
-
 ## Current foundation
 
 - WXT + React + TypeScript + Tailwind CSS v4
-- Manifest V3 baseline
-- Draggable in-page overlay (not a separate desktop window)
-- Active-tab HTML video detection
-- Basic play/pause, +/-5 second seeking and start/end markers
+- Manifest V3
+- Draggable, resizable in-page panel (not a separate desktop window)
+- Panel position and size persist between opens
+- Basic HTML video detection, play/pause, seeking, speed and range markers
+- Copy still frame when the page allows canvas access
 - Distinct Simple and Full modes
+- Brand assets from `public/branding/`
 - GitHub Actions build and TypeScript checks
 
 Still to build:
-- Frame-accurate stepping
-- Still-frame and GIF capture
-- Selected-region cropping
-- Video export and source-quality inspection
+- Site-specific player adapters for YouTube, Instagram, X, Vimeo and Telegram
+- Reliable frame-rate detection and exact frame stepping
+- GIF export and preview
+- Selected-region capture
+- Source-quality analysis and supported video downloads
 - Figma clipboard workflow
-- History persistence and full settings
+- Temporary local History and full Settings UI
 
-## Requirements
+## Local development
 
-- Node.js 22 or newer
-- npm
-- VS Code
-- Chromium browser
-
-## Run locally
+Requirements: Node.js 22+, npm, VS Code and a Chromium desktop browser.
 
 ```bash
+git clone https://github.com/prathapraowork/grabinspo.git
+cd grabinspo
 npm install
 npm run dev
 ```
 
-WXT builds the unpacked development extension under `.output/chrome-mv3-dev`.
+Load the unpacked extension from `.output/chrome-mv3-dev` in `brave://extensions` or `chrome://extensions`. Enable Developer mode and choose **Load unpacked**.
 
-1. Open `brave://extensions` or `chrome://extensions`.
-2. Enable Developer mode.
-3. Load unpacked and select `.output/chrome-mv3-dev`.
-4. Open a video page and click the GrabInspo toolbar icon.
-5. The panel should appear over the webpage. Drag it by the header; use the minus button to collapse it.
+The WXT dev server watches source files and handles development rebuilds/reloads. Keep its Terminal window open while working.
 
-After pulling changes, reload the extension on the browser's extensions page. Keep the WXT terminal process running during local development.
+## One-click update from GitHub
 
-Production build:
+On macOS, double-click `Update GrabInspo.command`. It pulls the latest `main`, installs dependency changes and rebuilds the development output. It then opens Brave's Extensions page so you can press Reload once. Stop any existing WXT dev server before using this script; restart it afterward with `npm run dev` for continuous hot reload.
 
-```bash
-npm run build:chrome
-```
+You can also run `npm run sync` in Terminal. For changes made directly in VS Code, keep `npm run dev` running; saving files triggers WXT's development rebuild.
 
 ## Permissions and privacy
 
-The extension uses user-invoked `activeTab` access rather than permanent access to every website. Clicking GrabInspo grants temporary access to inspect and control standard HTML video elements in that tab.
+The extension uses user-invoked `activeTab` access. Clicking GrabInspo grants temporary access to inspect and control standard HTML video elements in that tab.
 
-Video controls may not work on every custom player or protected stream. This foundation does not bypass site restrictions. Still/GIF capture and Figma export are not implemented yet.
+Some custom players, protected media and cross-origin streams can block seeking or frame copying. GrabInspo does not bypass DRM or website restrictions. GIF, Figma export and video download are not implemented in this foundation.
 
 No backend, accounts or cloud media storage are included in V1.

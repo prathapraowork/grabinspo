@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wxt",
+    "dev": "wxt -b chrome",
     "build": "wxt build",
+    "build:dev": "wxt build -b chrome --mode development",
     "build:chrome": "wxt build -b chrome",
     "build:edge": "wxt build -b edge",
     "zip": "wxt zip",
     "typecheck": "tsc --noEmit",
-    "postinstall": "wxt prepare"
+    "sync": "git pull --ff-only origin main && npm install && npm run build:dev"
   },
   "dependencies": {
     "react": "^19.0.0",
