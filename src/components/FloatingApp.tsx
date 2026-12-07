@@ -135,7 +135,7 @@ export function FloatingApp(){
   const [video,setVideo]=useState<VideoState|null>(null),[videos,setVideos]=useState<VideoState[]>([]);
   const [start,setStart]=useState<number|null>(null),[end,setEnd]=useState<number|null>(null);
   const [startText,setStartText]=useState(''),[endText,setEndText]=useState('');
-  const [tab,setTab]=useState<MainTab>('grab'),[collapsed,setCollapsed]=useState(false);
+  const [tab,setTab]=useState<MainTab>('grab'),[collapsed,setCollapsed]=useState(false),[expanded,setExpanded]=useState(false);
   const [preferences,setPreferences]=useState<Preferences>(DEFAULTS),[preferencesReady,setPreferencesReady]=useState(false);
   const [systemLight,setSystemLight]=useState(false),[historyKey,setHistoryKey]=useState(0);
   const [status,setStatus]=useState(''),[statusError,setStatusError]=useState(false);
@@ -278,10 +278,17 @@ export function FloatingApp(){
   const copyGif=async()=>{
     try{
       const blob=gifBlob??await makeGif();
-      await navigator.clipboard.write([new ClipboardItem({'image/gif':blob})]);
-      message('Animated GIF copied.');
+      const firstFrame=await blobToPng(blob);
+      const customGifType='web image/gif';
+      const canWriteCustomGif=typeof ClipboardItem.supports==='function'&&ClipboardItem.supports(customGifType);
+      const formats:Record<string,Blob>={'image/png':firstFrame};
+      if(canWriteCustomGif)formats[customGifType]=blob;
+      await navigator.clipboard.write([new ClipboardItem(formats)]);
+      message(canWriteCustomGif
+        ? 'GIF data copied with a PNG fallback. Figma may paste a still frame; use Download GIF to keep the animation.'
+        : 'Copied the first GIF frame as PNG. Download GIF to preserve the animation.');
     }catch(error){
-      message(error instanceof Error?error.message:'GIF copy failed. Use Download GIF instead.',true);
+      message(error instanceof Error?error.message:'Could not copy the GIF preview. Use Download GIF instead.',true);
     }
   };
   const downloadGif=async()=>{
@@ -322,13 +329,19 @@ export function FloatingApp(){
         reader.onerror=()=>reject(new Error('Could not prepare the Figma image.'));reader.readAsDataURL(png);
       });
       const html=`<html><body><img src="${data}"/><p><a href="${safeSource}">${safeSource}</a></p></body></html>`;
-      await navigator.clipboard.write([new ClipboardItem({
+      const reference=new Blob([JSON.stringify({app:'GrabInspo',version:1,sourceUrl:source,capturedAt:at})],{type:'application/x-grabinspo-capture+json'});
+      const formats:Record<string,Blob>={
         'image/png':png,
         'text/html':new Blob([html],{type:'text/html'}),
         'text/plain':new Blob([source],{type:'text/plain'}),
-      })]);
+      };
+      const customType='web application/x-grabinspo-capture+json';
+      if(typeof ClipboardItem.supports==='function'&&ClipboardItem.supports(customType))formats[customType]=reference;
+      await navigator.clipboard.write([new ClipboardItem(formats)]);
       await recordHistory('still',blob,at);
-      message(capture.screenFallback?'Clipboard prepared with a visible-resolution frame. Paste into Figma to check the image and source link.':'Clipboard prepared. Paste into Figma to check the image and source link.');
+      message(capture.screenFallback
+        ? 'Frame copied. In Figma, run the GrabInspo Importer and choose Import clipboard. This frame uses visible-screen resolution.'
+        : 'Frame copied. In Figma, run the GrabInspo Importer and choose Import clipboard to add the image and clickable source link.');
     }catch(error){message(error instanceof Error?error.message:'Copy to Figma failed.',true);}
     finally{setCopying(false);}
   };
@@ -356,6 +369,7 @@ export function FloatingApp(){
       <div className="window-actions">
         {collapsed?<button aria-label="Restore panel" onClick={()=>{setCollapsed(false);window.parent.postMessage({type:'GRABINSPO_RESTORE'},'*');}}>□</button>:<>
           {tab==='grab'&&<div className="switch"><button className={mode==='simple'?'selected':''} onClick={()=>setMode('simple')}>Simple</button><button className={mode==='full'?'selected':''} onClick={()=>setMode('full')}>Full</button></div>}
+          <button className="expand-button" aria-label={expanded?'Restore panel size':'Expand panel'} title={expanded?'Restore panel size':'Expand panel'} onClick={()=>{setExpanded(value=>!value);window.parent.postMessage({type:'GRABINSPO_TOGGLE_EXPAND'},'*');}}>{expanded?'⤡':'⤢'}</button>
           <button aria-label="Minimize panel" onClick={()=>{setCollapsed(true);window.parent.postMessage({type:'GRABINSPO_MINIMIZE'},'*');}}>−</button>
           <button aria-label="Close panel" onClick={()=>window.parent.postMessage({type:'GRABINSPO_CLOSE'},'*')}>×</button>
         </>}
@@ -379,16 +393,17 @@ export function FloatingApp(){
           <div className="markers"><span>Start <b>{timeLabel(start)}</b></span><span>End <b>{timeLabel(end)}</b></span></div>
           {mode==='full'&&<div className="timecode-row"><label>Start time<input value={startText} placeholder="MM:SS.cc" onChange={event=>setStartText(event.target.value)} onBlur={()=>{if(startText)void setRangeFromText('start',startText);}}/></label><label>End time<input value={endText} placeholder="MM:SS.cc" onChange={event=>setEndText(event.target.value)} onBlur={()=>{if(endText)void setRangeFromText('end',endText);}}/></label></div>}
         </section>
-        <section className="card capture-card"><div className="eyebrow">CAPTURE</div>
+        <section className="card capture-card">
+          <div className="section-head"><span className="eyebrow">CAPTURE</span>{previewUrl&&<button className="text-button" onClick={invalidateGif}>Clear preview</button>}</div>
+          {previewUrl&&<div className="capture-preview"><img src={previewUrl} alt="Generated GIF preview"/><span>GIF preview</span></div>}
           <div className="action-grid"><button className="action-button" disabled={!video||copying} onClick={()=>void copyStill()}>{copying?'Copying…':'Copy Still Frame'}</button><button className="action-button" disabled={!video||gifBusy} onClick={()=>void copyGif()}>{gifBusy?'Creating GIF…':'Copy GIF'}</button></div>
           <button className="primary-action" disabled={!video||copying||gifBusy||segmentBusy} onClick={()=>void copyToFigma()}>Copy to Figma</button>
-          <p className="helper-text">Copies a frame with a source link. Figma paste behavior still needs verification.</p>
-        </section>
-        <section className="card download-card"><div className="eyebrow">DOWNLOAD</div>
+          <div className="capture-divider"/>
+          <div className="capture-download-heading">DOWNLOAD</div>
           <div className="download-row"><button disabled={!video||gifBusy||segmentBusy} onClick={()=>void downloadGif()}>Download GIF</button><button disabled={!video||gifBusy||segmentBusy} onClick={()=>void downloadVideo()}>{segmentBusy?'Recording…':'Download Video'}</button></div>
-          {mode==='full'&&<div className="segment-row"><label>Video download<select value={downloadMode} onChange={event=>setDownloadMode(event.target.value as 'full'|'segment')}><option value="full">Entire source file</option><option value="segment">Selected segment</option></select></label><p>Entire source needs a direct media file. Segment recording saves the accessible playback as WebM.</p></div>}
+          {mode==='full'&&<div className="segment-row"><label>Video download<select value={downloadMode} onChange={event=>setDownloadMode(event.target.value as 'full'|'segment')}><option value="full">Entire source file</option><option value="segment">Selected segment</option></select></label><p>Entire source needs a direct media file. Segment recording saves accessible playback as WebM.</p></div>}
+          <p className="helper-text">Copy to Figma prepares the frame and source link. Use the GrabInspo Figma Importer to add them as separate objects.</p>
         </section>
-        {previewUrl&&<section className="card gif-preview-card"><div className="section-head"><span className="eyebrow">GIF PREVIEW</span><button className="text-button" onClick={invalidateGif}>Clear</button></div><img src={previewUrl} alt="Generated GIF preview"/><div className="preview-actions"><button onClick={()=>void copyGif()}>Copy GIF</button><button onClick={()=>void downloadGif()}>Download GIF</button></div></section>}
         {mode==='full'&&<section className="card advanced-settings-card"><span className="eyebrow">ADVANCED CAPTURE</span><label className="setting-row compact"><span><b>Frame-step rate</b><small>Estimate used when the source FPS is unknown.</small></span><select value={preferences.stepFps} onChange={event=>setPreferences(value=>({...value,stepFps:Number(event.target.value)}))}>{[24,25,30,50,60].map(rate=><option key={rate} value={rate}>{rate} FPS</option>)}</select></label><p className="helper-text">GIF duration, FPS and output size are in Settings.</p></section>}
         {gifBusy&&<div className="progress-line"><span className="spinner"/><span>{progress||'Working…'}</span><button className="cancel-button" onClick={()=>void cancelGif()}>Cancel</button></div>}
         {status&&<p className={`status-message ${statusError?'is-error':''}`} role="status">{status}</p>}

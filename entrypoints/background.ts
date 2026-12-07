@@ -448,13 +448,22 @@ async function openPageOverlay(tabId: number) {
 
       const resizeHandle = document.createElement('div');
       Object.assign(resizeHandle.style, {
-        position: 'absolute', right: '1px', bottom: '1px',
-        width: '18px', height: '18px', zIndex: '10',
+        position: 'absolute', right: '0', bottom: '0',
+        width: '32px', height: '32px', zIndex: '2147483647',
         cursor: 'nwse-resize', touchAction: 'none',
-        background: 'linear-gradient(135deg, transparent 47%, rgba(120,169,239,.48) 48%, rgba(120,169,239,.48) 53%, transparent 54%)',
+        borderRadius: '10px 0 0 0',
+        backgroundColor: 'rgba(21,82,160,.28)',
+        backgroundImage: [
+          'linear-gradient(135deg, transparent 43%, rgba(174,210,255,.95) 44% 48%, transparent 49%)',
+          'linear-gradient(135deg, transparent 59%, rgba(120,169,239,.9) 60% 64%, transparent 65%)',
+          'linear-gradient(135deg, transparent 75%, rgba(120,169,239,.82) 76% 80%, transparent 81%)',
+        ].join(','),
       });
+      resizeHandle.title = 'Drag to resize GrabInspo';
+      resizeHandle.setAttribute('aria-label', 'Drag to resize GrabInspo');
       shadow.appendChild(resizeHandle);
       let savedHeight = height;
+      let expandedLayout: {left:number;top:number;width:number;height:number} | null = null;
       let resizeOrigin: { pointerId:number; x:number; y:number; width:number; height:number } | null = null;
       let dragOrigin: { x:number; y:number; left:number; top:number } | null = null;
       let userResized = false;
@@ -497,6 +506,22 @@ async function openPageOverlay(tabId: number) {
         }else if(m.type==='GRABINSPO_DRAG_END'){dragOrigin=null;saveLayout();}
         else if(m.type==='GRABINSPO_MINIMIZE'){savedHeight=host.offsetHeight>90?host.offsetHeight:savedHeight;host.style.height='56px';saveLayout();}
         else if(m.type==='GRABINSPO_RESTORE'){host.style.height=Math.min(savedHeight||520,window.innerHeight-16)+'px';saveLayout();}
+        else if(m.type==='GRABINSPO_TOGGLE_EXPAND'){
+          if(expandedLayout){
+            host.style.left=expandedLayout.left+'px';host.style.top=expandedLayout.top+'px';
+            host.style.width=expandedLayout.width+'px';host.style.height=expandedLayout.height+'px';
+            expandedLayout=null;
+            saveLayout();
+          }else{
+            const rect=host.getBoundingClientRect();
+            expandedLayout={left:rect.left,top:rect.top,width:rect.width,height:rect.height};
+            const nextWidth=Math.min(560,Math.max(320,window.innerWidth-24));
+            const nextHeight=Math.min(840,Math.max(320,window.innerHeight-24));
+            host.style.width=nextWidth+'px';host.style.height=nextHeight+'px';
+            host.style.left=Math.max(12,window.innerWidth-nextWidth-16)+'px';host.style.top='12px';
+            savedHeight=nextHeight;userResized=true;
+          }
+        }
         else if(m.type==='GRABINSPO_CLOSE'){window.removeEventListener('message',onMessage);window.removeEventListener('resize',clamp);clearTimeout(saveTimer);host.remove();}
         else if(m.type==='GRABINSPO_PANEL_MODE'&&!userResized){
           const target=m.tab==='settings'?620:m.tab==='history'?560:(m.mode==='full'?600:440);

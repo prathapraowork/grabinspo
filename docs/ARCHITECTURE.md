@@ -28,3 +28,8 @@
 The user-provided ZIP was inspected for UX and capability reference. It uses an in-page draggable panel, multiple player selection, transport controls, speed, frame stepping, still capture, GIF range selection and downloads. Its macOS installer uses FFmpeg/ffprobe, yt-dlp and a native messaging helper for some stream and clipboard workflows.
 
 GrabInspo adopts the interaction patterns, not its source code, branding or native helper. Browser-only media processing is preferred where it works; restrictions are shown rather than bypassed.
+
+
+## Figma importer
+
+The extension writes PNG plus HTML/plain-text source representations to the clipboard, with an optional Chromium custom JSON representation. These are clipboard representations of one item, not guaranteed separate paste objects. The companion development plugin in `figma-plugin/` reads that clipboard item and creates a separate image rectangle and a clickable source text node on the Figma canvas.
