@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import GIF from 'gif.js';
+import type GIF from 'gif.js';
 import { addCapture, clearCaptures, listCaptures, pruneCaptures, removeCapture, type CaptureRecord } from '../services/history';
 import { useGrabStore } from '../stores/grabStore';
 
@@ -294,7 +294,9 @@ export function FloatingApp(){
       const frameDelay=Math.max(20,Math.round(1000/fps));
       const width=response.width??video.videoWidth;
       const height=response.height??video.videoHeight;
-      encoder=new GIF({
+      const gifModule=await import('gif.js');
+      const GIFEncoder=gifModule.default;
+      encoder=new GIFEncoder({
         workers:2,quality:preferences.gifQuality,width,height,repeat:0,
         dither:'FloydSteinberg-serpentine',
         workerScript:chrome.runtime.getURL('/vendor/gif.worker.js'),
